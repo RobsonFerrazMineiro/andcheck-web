@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, Shield } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -9,8 +10,8 @@ import {
   mainNavigationItems,
 } from "@/components/layout/navigation";
 import { typography } from "@/lib/design-system";
+import andcheckLogo from "../../../public/andcheck-logo.png";
 
-const NORMS = ["NR-18", "NR-35", "NBR 6494", "ISO 45001", "ISO 9001"];
 const SIDEBAR_SUBTITLE_ACRONYMS = new Set(["BI", "HSE", "KPIS"]);
 
 function formatSidebarSubtitle(value?: string) {
@@ -50,25 +51,15 @@ export function Sidebar({
   return (
     <aside className="hidden lg:flex h-screen w-56 flex-col overflow-y-auto overflow-x-hidden overscroll-contain bg-sidebar fixed z-30 border-r border-sidebar-border">
       {/* Brand */}
-      <div className="px-4 pt-5 pb-4 border-b border-sidebar-border">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <div
-            className="w-8 h-8 bg-sidebar-primary flex items-center justify-center shrink-0"
-            style={{
-              clipPath:
-                "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-            }}
-          >
-            <Shield className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <p className={`${typography.badgeXl} leading-none text-sidebar-foreground`}>
-              AndCheck
-            </p>
-            <p className={`mt-0.5 ${typography.panelSubtitle} text-sidebar-foreground/40`}>
-              Gestão do Ciclo de Vida de Andaimes
-            </p>
-          </div>
+      <div className="border-b border-border bg-white">
+        <Link
+          href="/dashboard"
+          className="flex flex-col items-center px-2 py-3 text-center"
+        >
+          <Image src={andcheckLogo} alt="AndCheck" width={168} height={56} />
+          <p className="text-xs leading-snug text-muted-foreground">
+            Gestão do ciclo de vida de andaimes
+          </p>
         </Link>
       </div>
 
@@ -171,23 +162,6 @@ export function Sidebar({
           })}
         </div>
       )}
-
-      {/* Normas referênciadas */}
-      <div className="mx-3 mb-3 border border-sidebar-border/40 bg-sidebar-accent/30 p-3">
-        <p className={`${typography.metaStrong} mb-2 text-sidebar-foreground/25`}>
-          Referências Normativas
-        </p>
-        <div className="flex flex-wrap gap-1">
-          {NORMS.map((n) => (
-            <span
-              key={n}
-              className={`border border-sidebar-border/30 bg-sidebar-accent/80 px-1.5 py-0.5 ${typography.rankingIndex} text-sidebar-foreground/45`}
-            >
-              {n}
-            </span>
-          ))}
-        </div>
-      </div>
 
       {/* Footer */}
       <div className="px-3 pb-4 border-t border-sidebar-border pt-3">

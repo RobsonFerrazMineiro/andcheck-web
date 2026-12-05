@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { Activity } from "lucide-react";
 import { Toaster } from "sonner";
 
-const NORMS = ["NR-18", "NR-35", "NBR 6494"];
+const NORMS = ["NR-18", "NR-35", "NBR 6494", "ISO 45001", "ISO 9001"];
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
@@ -195,12 +195,15 @@ export default async function DashboardLayout({
               </span>
             </div>
             <div className="hidden items-center gap-4 2xl:flex">
-              {NORMS.map((n) => (
+              <span className={`${typography.sectionLabel} text-muted-foreground`}>
+                Referências
+              </span>
+              {NORMS.map((norm) => (
                 <span
-                  key={n}
-                  className={`${typography.badge} text-muted-foreground/50`}
+                  key={norm}
+                  className={`${typography.badge} whitespace-nowrap text-muted-foreground/50`}
                 >
-                  {n}
+                  {norm}
                 </span>
               ))}
             </div>

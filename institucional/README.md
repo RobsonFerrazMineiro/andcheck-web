@@ -4,7 +4,7 @@ Página institucional estática da landing page do AndCheck, em português do Br
 
 ## Identidade do aplicativo
 
-Tokens de `src/app/globals.css`: fundo `#F2F3F5`, texto `#1B1F27`, cartões `#FFFFFF`, primária `#2A2F38`, destaque `#C84F0A`, barra `#171B22`, borda `#D6DAE0`. O escudo no hexágono é a referência da barra lateral (`src/components/layout/sidebar.tsx` e equivalente mobile), não um novo logo. O favicon reutiliza o SVG oficial de `public/icons/andcheck-icon.svg`, sem alterar as cores do ícone. A fonte Inter é a mesma versão usada pelo app, incorporada no HTML (licença em `INTER-LICENSE.txt`). Os estados seguem a hierarquia do `src/lib/semantic-tones.ts`.
+Tokens de `src/app/globals.css`: fundo `#F2F3F5`, texto `#1B1F27`, cartões `#FFFFFF`, primária `#2A2F38`, destaque `#C84F0A`, barra `#171B22`, borda `#D6DAE0`. Os arquivos `andcheck-logo.png`, `andcheck-escudo.png` e `favicon.ico` reproduzem os ativos aprovados do aplicativo e ficam junto do HTML para a hospedagem estática. A fonte Inter é a mesma versão usada pelo app, incorporada no HTML (licença em `INTER-LICENSE.txt`). Os estados seguem a hierarquia do `src/lib/semantic-tones.ts`.
 
 ## Prévia
 

@@ -16,11 +16,11 @@ import {
   LogOut,
   MapPinned,
   Menu,
-  Shield,
   ShieldCheck,
   User,
   X,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
@@ -31,6 +31,7 @@ import {
   mainNavigationItems,
 } from "@/components/layout/navigation";
 import { surface, typography } from "@/lib/design-system";
+import andcheckShield from "../../../public/icons/andcheck-escudo.png";
 
 type MobileUserProfile = {
   name: string;
@@ -79,23 +80,10 @@ export function MobileHeader({
       <div className="flex w-full max-w-full min-w-0 items-center gap-2 overflow-hidden px-4 py-3">
         <Link
           href="/dashboard"
-          className="flex shrink-0 items-center gap-2.5"
+          className="flex size-7 shrink-0 items-center justify-center rounded-md bg-white pl-0.5"
           onClick={() => setOpen(false)}
         >
-          <div
-            className="w-7 h-7 bg-sidebar-primary flex items-center justify-center shrink-0"
-            style={{
-              clipPath:
-                "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-            }}
-          >
-            <Shield className="w-3.5 h-3.5 text-white" />
-          </div>
-          <div className="hidden min-[520px]:block">
-            <span className={`${typography.badgeXl} text-sidebar-foreground`}>
-              AndCheck
-            </span>
-          </div>
+          <Image src={andcheckShield} alt="AndCheck" width={24} height={24} />
         </Link>
 
         {context && <MobileContextSwitcher context={context} />}
