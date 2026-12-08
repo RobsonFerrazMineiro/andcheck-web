@@ -1,6 +1,6 @@
 # AndCheck institucional
 
-Página institucional estática da landing page do AndCheck, em português do Brasil. O painel e a demonstração usam exemplos fictícios. Não há CRM, formulário de captação, rastreamento, banco de dados ou dependências externas.
+Página institucional estática da landing page do AndCheck, em português do Brasil. O painel e a demonstração usam exemplos fictícios. Não há CRM, rastreamento, banco de dados ou dependências externas.
 
 ## Identidade do aplicativo
 
@@ -16,4 +16,6 @@ Abra `index.html` no navegador ou sirva apenas esta pasta com `python -m http.se
 - Configure um novo projeto de hospedagem estática com raiz em `institucional/`, servindo o `index.html` diretamente, sem rodar o build do aplicativo.
 - Aponte `andcheck.com.br` somente depois de revisar o DNS e verificar se já existe conteúdo no domínio principal. Não altere o DNS de `app.andcheck.com.br`, nem as configurações do banco ou autenticação do app.
 - A versão de produção permite indexação. Depois de publicar, confirme que `https://andcheck.com.br/` e `https://andcheck.com.br/andcheck-compartilhamento.png` respondem por HTTPS. Se o endereço definitivo mudar, atualize a URL canônica, `og:url` e `og:image` no HTML.
-- **Ver exemplo interativo** abre o exemplo interativo. **Solicitar demonstração** abre o compositor de e-mail para o endereço comercial validado: contato@andcheck.com.br. O rodapé também mostra esse endereço. Não há envio automático pela página.
+- **Ver exemplo interativo** leva à demonstração por etapas. **Solicitar teste guiado de 7 dias** leva ao formulário de contato, que não envia nada sozinho: ao enviar, abre o compositor de e-mail para contato@andcheck.com.br com nome, empresa, contato e número de andaimes já preenchidos. O botão de WhatsApp abre https://wa.me/5598991023609. Não há CRM, rastreamento nem banco de dados.
+- A seção "Consulta pelo QR Code" usa `celular-moldura.png` (recorte reduzido de `celular`) como moldura; o conteúdo de cada tela é HTML.
+- O FAQ de segurança não cita backup nem LGPD de propósito: só incluir depois de definir plano de backup, política de privacidade e canal de atendimento ao titular.
