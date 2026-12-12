@@ -10,6 +10,8 @@ Tokens de `src/app/globals.css`: fundo `#F2F3F5`, texto `#1B1F27`, cartões `#FF
 
 Abra `index.html` no navegador ou sirva apenas esta pasta com `python -m http.server 4173`. A página funciona sem instalação. A demonstração inclui cadastro, inspeção e liberação. A última etapa mostra uma prévia fictícia da consulta por QR Code, com TAG, status e validade. O botão no cabeçalho aponta para o login em produção.
 
+O vídeo “Do cadastro ao QR Code” fica em `videos/`, junto da capa usada pelo player. Ele é servido com a própria página e inicia quando o visitante aciona o player.
+
 ## Publicação separada
 
 - Mantenha o app existente em `app.andcheck.com.br`.

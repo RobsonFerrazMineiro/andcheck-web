@@ -39,6 +39,8 @@ html{scroll-behavior:smooth}
 .step{min-height:44px;padding:0 16px;border-radius:4px;font:inherit;font-weight:700;cursor:pointer;background:#FFFFFF;border:1px solid #D6DAE0;color:#1B1F27}
 @media(max-width:860px){.mock-grid{grid-template-columns:1fr !important}}
 .step[aria-pressed="true"]{background:#2A2F38;border-color:#2A2F38;color:#FFFFFF}
+.demo-video{display:block;width:100%;height:auto;aspect-ratio:16/9;background:#171B22}
+.demo-video:focus-visible{outline:3px solid #C84F0A;outline-offset:-3px}
 </style>
 </head>
 <body>
@@ -259,13 +261,16 @@ html{scroll-behavior:smooth}
 <button type="button" class="step" data-step="1" aria-pressed="false" aria-controls="exemplo">2. Inspeção</button>
 <button type="button" class="step" data-step="2" aria-pressed="false" aria-controls="exemplo">3. Liberação</button>
 </div>
-<div style="margin-top: 28px; background: #FFFFFF; border: 1px solid #D6DAE0; border-radius: 4px; overflow: hidden">
-<div style="aspect-ratio: 16 / 9; background: #232933; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #D7DFEA">
-<span style="width: 60px; height: 60px; border-radius: 50%; background: #C84F0A; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="#FFFFFF"><path d="M8 5v14l11-7z"></path></svg></span>
-<span style="font-size: 14px">Vídeo narrado: como registrar uma nova inspeção</span>
-</div>
-<p style="font-size: 13px; color: #57657E; padding: 10px 14px">Espaço para o tutorial em vídeo que você já gravou.</p>
-</div>
+<figure style="margin: 28px 0 0; background: #FFFFFF; border: 1px solid #D6DAE0; border-radius: 4px; overflow: hidden">
+<video class="demo-video" controls playsinline preload="none" width="1920" height="1080" poster="videos/andcheck-do-cadastro-ao-qr-code.webp" aria-labelledby="titulo-video-demonstracao">
+<source src="videos/andcheck-do-cadastro-ao-qr-code.mp4" type="video/mp4">
+<a href="videos/andcheck-do-cadastro-ao-qr-code.mp4">Abrir o vídeo da demonstração em MP4</a>
+</video>
+<figcaption style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; align-items: baseline; padding: 10px 14px; font-size: 14px">
+<strong id="titulo-video-demonstracao">Do cadastro ao QR Code</strong>
+<span style="font-size: 13px; color: #57657E">1 min 40 s</span>
+</figcaption>
+</figure>
 </div>
 
 <div id="exemplo" aria-live="polite" style="background: #FFFFFF; border: 1px solid #D6DAE0; border-left: 4px solid #C84F0A; border-radius: 4px; padding: clamp(18px, 2.4vw, 30px); box-shadow: 0 8px 18px rgba(15,23,42,.08)">
