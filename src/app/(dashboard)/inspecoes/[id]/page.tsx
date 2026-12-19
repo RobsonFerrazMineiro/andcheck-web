@@ -35,6 +35,10 @@ import {
   getNonConformityClassificationLabel,
 } from "@/components/shared/non-conformity-badge";
 import { StatusBadge } from "@/components/shared/status-badge";
+import {
+  getEffectiveInspectionStatus,
+  withEffectiveScaffoldStatus,
+} from "@/lib/scaffold-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getInspectionById } from "@/lib/actions/inspection-actions";
@@ -74,6 +78,7 @@ type InspectionDetail = {
     max_load: number | null;
     responsible: string;
     company: string | null;
+    validity_date: Date | null;
   } | null;
   checklist: Array<{
     id: string;
@@ -162,7 +167,15 @@ export default async function InspectionDetailPage({ params }: Props) {
     entityId: inspection.id,
   });
 
-  const scaffold = inspection.scaffold;
+  const scaffold = inspection.scaffold
+    ? withEffectiveScaffoldStatus(inspection.scaffold)
+    : inspection.scaffold;
+  const displayStatus = getEffectiveInspectionStatus(
+    inspection.result,
+    inspection.date,
+    inspection.validity_days,
+  );
+  const isExpired = displayStatus === "vencido";
   const checklist = inspection.checklist;
   const hasCriticalFailure = checklist.some(
     (item) => item.critical && item.value === "CL_FAIL",
@@ -203,7 +216,7 @@ export default async function InspectionDetailPage({ params }: Props) {
     <div className={`max-w-4xl pb-10 ${surface.pageStackContained}`}>
       <ReleaseFlowProbe
         inspectionId={inspection.id}
-        scaffoldStatus={scaffold?.status}
+        scaffoldStatus={inspection.scaffold?.status}
       />
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -292,10 +305,10 @@ export default async function InspectionDetailPage({ params }: Props) {
             </p>
           </div>
           <div className="flex flex-col items-start gap-2 shrink-0 sm:items-end">
-            <StatusBadge status={inspection.result} size="xl" />
+            <StatusBadge status={displayStatus} size="xl" />
             {validadeDate && (
               <p className={`${typography.bodyMuted} ${surface.onDarkMutedText}`}>
-                Válido até{" "}
+                {isExpired ? "Venceu em" : "Válido até"}{" "}
                 <span className={`${typography.code} text-primary-foreground`}>
                   {validadeDate}
                 </span>

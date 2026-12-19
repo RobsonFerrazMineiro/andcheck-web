@@ -17,6 +17,7 @@ import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
 import { StatusBadge } from "@/components/shared/status-badge";
+import { getEffectiveInspectionStatus } from "@/lib/scaffold-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -214,8 +215,17 @@ export function InspecoesClient({
         <div className="space-y-3">
           <div className="andcheck-long-list grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {filtered.map((insp) => {
+              const displayStatus = getEffectiveInspectionStatus(
+                insp.result,
+                insp.date,
+                insp.validity_days,
+              );
               const tone =
-                SEMANTIC_TONE_CLASSES[inspectionResultTone(insp.result)];
+                SEMANTIC_TONE_CLASSES[
+                  displayStatus === "vencido"
+                    ? "critical"
+                    : inspectionResultTone(insp.result)
+                ];
               return (
                 <Link
                   key={insp.id}
@@ -233,7 +243,7 @@ export function InspecoesClient({
                         {insp.scaffold_location || "Sem localização"}
                       </p>
                     </div>
-                    <StatusBadge status={insp.result} />
+                    <StatusBadge status={displayStatus} />
                   </div>
 
                   <div className="grid flex-1 gap-2">

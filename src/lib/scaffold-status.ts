@@ -46,3 +46,21 @@ export function withEffectiveScaffoldStatus<
   );
   return status === scaffold.status ? scaffold : { ...scaffold, status };
 }
+
+/**
+ * Status a mostrar para uma inspeção: uma liberação aprovada cuja validade
+ * já passou aparece como "vencido" em vez de "aprovado".
+ */
+export function getEffectiveInspectionStatus(
+  result: string,
+  inspectionDate: Date | string,
+  validityDays: number,
+  now: Date = new Date(),
+) {
+  if (result === "reprovado" || !(validityDays > 0)) return result;
+  const date =
+    inspectionDate instanceof Date ? inspectionDate : new Date(inspectionDate);
+  if (Number.isNaN(date.getTime())) return result;
+  const expiresAt = date.getTime() + validityDays * 86_400_000;
+  return expiresAt < now.getTime() ? "vencido" : result;
+}

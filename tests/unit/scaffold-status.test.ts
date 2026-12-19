@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getEffectiveInspectionStatus,
   getEffectiveScaffoldStatus,
   withEffectiveScaffoldStatus,
 } from "@/lib/scaffold-status";
@@ -52,5 +53,28 @@ describe("withEffectiveScaffoldStatus", () => {
   it("devolve o mesmo objeto quando nada muda", () => {
     const scaffold = { status: "em_montagem", validity_date: null };
     expect(withEffectiveScaffoldStatus(scaffold, now)).toBe(scaffold);
+  });
+});
+
+describe("getEffectiveInspectionStatus", () => {
+  it("mostra vencido quando a liberação aprovada passou da validade", () => {
+    expect(
+      getEffectiveInspectionStatus("aprovado", "2026-12-08T09:53:00.000Z", 7, now),
+    ).toBe("vencido");
+  });
+
+  it("mantém aprovado dentro da validade", () => {
+    expect(
+      getEffectiveInspectionStatus("aprovado", "2026-12-17T09:00:00.000Z", 7, now),
+    ).toBe("aprovado");
+  });
+
+  it("não muda inspeções reprovadas nem sem validade", () => {
+    expect(
+      getEffectiveInspectionStatus("reprovado", "2026-01-01T00:00:00.000Z", 7, now),
+    ).toBe("reprovado");
+    expect(
+      getEffectiveInspectionStatus("aprovado", "2026-01-01T00:00:00.000Z", 0, now),
+    ).toBe("aprovado");
   });
 });
