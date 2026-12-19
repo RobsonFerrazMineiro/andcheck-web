@@ -13,6 +13,7 @@ import { unstable_cache } from "next/cache";
 import { requireAnyPermission } from "@/lib/authz";
 import { getDataScope } from "@/lib/data-scope";
 import { prisma } from "@/lib/prisma";
+import { withEffectiveScaffoldStatus } from "@/lib/scaffold-status";
 
 const DAY_IN_MS = 86_400_000;
 const MOVEMENT_GROUP_WINDOW_MS = 30 * 60 * 1000;
@@ -458,7 +459,9 @@ const _cachedFetchDashboardData = unstable_cache(
 
     return {
       operational: {
-        scaffolds,
+        scaffolds: scaffolds.map((scaffold) =>
+          withEffectiveScaffoldStatus(scaffold),
+        ),
         inspections: inspections.map((inspection) => ({
           date: inspection.date,
           result: inspection.result,

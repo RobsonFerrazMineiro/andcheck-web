@@ -15,6 +15,7 @@ import {
   logScaffoldStatusConsultation,
 } from "@/lib/audit";
 import { generateNextScaffoldTag } from "@/lib/scaffold-code";
+import { withEffectiveScaffoldStatus } from "@/lib/scaffold-status";
 import {
   assertRecordInDataScope,
   dataScopeWhere,
@@ -186,7 +187,7 @@ export async function getScaffolds() {
   await requireAnyPermission(["read.all", "read.own_company"]);
   const scope = await getDataScope();
 
-  return prisma.scaffold.findMany({
+  const scaffolds = await prisma.scaffold.findMany({
     where: {
       ...dataScopeWhere(scope),
       status: { not: "desmontado" },
@@ -202,6 +203,8 @@ export async function getScaffolds() {
       },
     },
   });
+  const now = new Date();
+  return scaffolds.map((scaffold) => withEffectiveScaffoldStatus(scaffold, now));
 }
 
 export async function getScaffoldMapData() {
@@ -268,7 +271,7 @@ export async function getScaffoldById(id: string) {
   await requireAnyPermission(["read.all", "read.own_company"]);
   const scope = await getDataScope();
 
-  return prisma.scaffold.findFirst({
+  const scaffold = await prisma.scaffold.findFirst({
     where: { id, ...dataScopeWhere(scope) },
     include: {
       inspections: {
@@ -295,6 +298,7 @@ export async function getScaffoldById(id: string) {
       },
     },
   });
+  return scaffold ? withEffectiveScaffoldStatus(scaffold) : null;
 }
 
 export async function getArchivedScaffoldByTag(tag: string) {
@@ -410,10 +414,10 @@ export async function getScaffoldByTag(tag: string) {
       },
     },
   });
-  if (scaffold) {
-    await logScaffoldStatusConsultation(scaffold);
-  }
-  return scaffold;
+  if (!scaffold) return null;
+  const effectiveScaffold = withEffectiveScaffoldStatus(scaffold);
+  await logScaffoldStatusConsultation(effectiveScaffold);
+  return effectiveScaffold;
 }
 
 const OPERATIONAL_AUTO_COMPANY_ROLES = new Set([

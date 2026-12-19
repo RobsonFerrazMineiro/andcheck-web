@@ -1,7 +1,7 @@
 import { auth } from "@/auth";
 import { getScaffoldByTag } from "@/lib/actions/scaffold-actions";
 import { getScaffoldTypeLabel } from "@/lib/scaffold-types";
-import { format, isPast } from "date-fns";
+import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import {
   AlertTriangle,
@@ -98,12 +98,7 @@ export default async function QRPage({ params }: Props) {
   const [session, scaffold] = await Promise.all([auth(), getScaffoldByTag(tag)]);
   if (!scaffold) notFound();
 
-  const effectiveStatus =
-    scaffold.status === "liberado" &&
-    scaffold.validity_date &&
-    isPast(scaffold.validity_date)
-      ? "vencido"
-      : scaffold.status;
+  const effectiveStatus = scaffold.status;
 
   const cfg =
     STATUS_CFG[effectiveStatus as keyof typeof STATUS_CFG] ??

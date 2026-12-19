@@ -254,9 +254,15 @@ export async function getExecutiveDashboard(
   const previousClosedNcs = previousNonConformities.filter(
     (item) => item.status === "CLOSED",
   );
-  const releasedScaffolds = scaffolds.filter((item) => item.status === "liberado");
+  const releasedScaffolds = scaffolds.filter(
+    (item) =>
+      item.status === "liberado" &&
+      !isScaffoldExpired(item.status, item.validity_date, range.end),
+  );
   const previousReleasedScaffolds = previousScaffolds.filter(
-    (item) => item.status === "liberado",
+    (item) =>
+      item.status === "liberado" &&
+      !isScaffoldExpired(item.status, item.validity_date, previousRange.end),
   );
   const interdictedScaffolds = scaffolds.filter(
     (item) => item.status === "interditado",
@@ -595,7 +601,7 @@ function findBucketIndex(
 }
 
 function buildStatusDistribution(
-  scaffolds: Array<{ status: string }>,
+  scaffolds: Array<{ id: string; status: string }>,
   expiredScaffolds: Array<{ id: string }>,
 ) {
   const labels: Record<string, string> = {
@@ -607,10 +613,12 @@ function buildStatusDistribution(
     desmontado: "Desmontados",
   };
   const counts = new Map<string, number>();
+  const expiredIds = new Set(expiredScaffolds.map((scaffold) => scaffold.id));
   for (const scaffold of scaffolds) {
-    counts.set(scaffold.status, (counts.get(scaffold.status) ?? 0) + 1);
+    // Um andaime vencido conta só como "vencido", nunca também como "liberado".
+    const status = expiredIds.has(scaffold.id) ? "vencido" : scaffold.status;
+    counts.set(status, (counts.get(status) ?? 0) + 1);
   }
-  counts.set("vencido", Math.max(counts.get("vencido") ?? 0, expiredScaffolds.length));
   const total = Math.max(1, scaffolds.length);
   return Object.entries(labels).map(([status, label]) => {
     const totalStatus = counts.get(status) ?? 0;

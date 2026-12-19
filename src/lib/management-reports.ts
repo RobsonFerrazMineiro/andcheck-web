@@ -25,6 +25,7 @@ import {
 import { getCurrentUserAccess, requireAnyPermission } from "@/lib/authz";
 import { dataScopeWhere, getDataScope } from "@/lib/data-scope";
 import { prisma } from "@/lib/prisma";
+import { getEffectiveScaffoldStatus } from "@/lib/scaffold-status";
 
 const DAY_IN_MS = 86_400_000;
 
@@ -893,7 +894,11 @@ export async function getManagementReportData(
 
   const scaffoldStatus = {
     total: scaffolds.length,
-    liberados: scaffolds.filter((item) => item.status === "liberado").length,
+    liberados: scaffolds.filter(
+      (item) =>
+        getEffectiveScaffoldStatus(item.status, item.validity_date) ===
+        "liberado",
+    ).length,
     emMontagem: scaffolds.filter((item) => item.status === "em_montagem")
       .length,
     pendentes: scaffolds.filter(
@@ -901,7 +906,11 @@ export async function getManagementReportData(
     ).length,
     interditados: scaffolds.filter((item) => item.status === "interditado")
       .length,
-    vencidos: scaffolds.filter((item) => item.status === "vencido").length,
+    vencidos: scaffolds.filter(
+      (item) =>
+        getEffectiveScaffoldStatus(item.status, item.validity_date) ===
+        "vencido",
+    ).length,
     desmontados: scaffolds.filter((item) => item.status === "desmontado")
       .length,
   };
