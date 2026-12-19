@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -18,6 +18,7 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [isPending, startTransition] = useTransition();
 
@@ -37,7 +38,9 @@ export function LoginForm() {
           callbackUrl: absoluteCallbackUrl,
         });
         if (result?.error) {
-          setError("E-mail ou senha inválidos.");
+          setError(
+            "E-mail ou senha inválidos. Depois de 5 tentativas erradas, aguarde 15 minutos.",
+          );
         } else {
           router.push(callbackUrl);
           router.refresh();
@@ -73,18 +76,36 @@ export function LoginForm() {
           <label htmlFor="password" className="text-sm font-medium">
             Senha
           </label>
-          <input
-            id="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="********"
-            className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm
-                       placeholder:text-muted-foreground focus:outline-none focus:ring-2
-                       focus:ring-ring focus:border-transparent transition"
-          />
+          <div className="relative">
+            <input
+              id="password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="********"
+              className="w-full rounded-lg border border-input bg-background py-2 pl-3 pr-10 text-sm
+                         placeholder:text-muted-foreground focus:outline-none focus:ring-2
+                         focus:ring-ring focus:border-transparent transition"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((visible) => !visible)}
+              aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              aria-pressed={showPassword}
+              title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-lg
+                         text-muted-foreground transition hover:text-foreground
+                         focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {showPassword ? (
+                <EyeOff className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
         {error && (
           <p className="text-sm text-destructive bg-destructive/10 rounded-lg px-3 py-2">
