@@ -27,6 +27,8 @@ import { useDialogFocus } from "@/hooks/use-dialog-focus";
 import { useExclusiveMenu } from "@/hooks/use-exclusive-menu";
 import { surface, typography } from "@/lib/design-system";
 
+const BELL_REFRESH_MS = 2 * 60 * 1000;
+
 export type BellNotification = {
   id: string;
   title: string;
@@ -71,6 +73,42 @@ export function NotificationBell({
       setBellData(nextBellData);
     });
   }, [open]);
+
+  // Atualiza o número sozinho: a cada 2 minutos com o app visível e
+  // sempre que a pessoa volta para o app (troca de aba ou de janela).
+  useEffect(() => {
+    let cancelled = false;
+    let running = false;
+
+    async function refresh() {
+      if (running || document.visibilityState !== "visible") return;
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      running = true;
+      try {
+        const nextBellData = await getNotificationBellData();
+        if (!cancelled && nextBellData) setBellData(nextBellData);
+      } catch {
+        // Sem conexão ou sessão expirada: mantém o que já está na tela.
+      } finally {
+        running = false;
+      }
+    }
+
+    function handleVisibility() {
+      if (document.visibilityState === "visible") void refresh();
+    }
+
+    const interval = window.setInterval(refresh, BELL_REFRESH_MS);
+    document.addEventListener("visibilitychange", handleVisibility);
+    window.addEventListener("focus", handleVisibility);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibility);
+      window.removeEventListener("focus", handleVisibility);
+    };
+  }, []);
 
   useEffect(() => {
     if (!open) return;

@@ -1,6 +1,10 @@
 import "server-only";
 
-import { createNotification } from "@/lib/notifications/service";
+import {
+  createNotification,
+  sendNotificationDigestEmail,
+  type DeferredEmailRecipient,
+} from "@/lib/notifications/service";
 import { prisma } from "@/lib/prisma";
 import {
   DocumentStatus,
@@ -31,7 +35,9 @@ export async function runDailyNotificationChecks(now = new Date()) {
     nonConformityExpired: 0,
     documentExpiring: 0,
     documentExpired: 0,
+    digestEmails: 0,
   };
+  const digest: DigestQueue = new Map();
 
   const [scaffolds, nonConformities, documents, scaffoldDocuments] =
     await Promise.all([
@@ -75,7 +81,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
     if (!scaffold.validity_date) continue;
     const days = daysUntil(today, scaffold.validity_date);
     if (days < 0) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: scaffold.companyId,
         workspaceId: scaffold.workspaceId,
         type: "SCAFFOLD_EXPIRED",
@@ -96,7 +102,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
       });
       result.scaffoldExpired++;
     } else if (WARNING_WINDOWS.has(days)) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: scaffold.companyId,
         workspaceId: scaffold.workspaceId,
         type: "SCAFFOLD_EXPIRING_SOON",
@@ -123,7 +129,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
     if (!nc.dueDate) continue;
     const days = daysUntil(today, nc.dueDate);
     if (days < 0) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: nc.companyId,
         workspaceId: nc.workspaceId,
         userId: nc.responsibleUserId,
@@ -145,7 +151,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
       });
       result.nonConformityExpired++;
     } else if (WARNING_WINDOWS.has(days)) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: nc.companyId,
         workspaceId: nc.workspaceId,
         userId: nc.responsibleUserId,
@@ -173,7 +179,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
     if (!document.expiryDate || !document.companyId) continue;
     const days = daysUntil(today, document.expiryDate);
     if (days < 0) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: document.companyId,
         workspaceId: document.workspaceId,
         type: "DOCUMENT_EXPIRED",
@@ -194,7 +200,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
       });
       result.documentExpired++;
     } else if (WARNING_WINDOWS.has(days)) {
-      await notify(result, {
+      await notify(result, digest, {
         companyId: document.companyId,
         workspaceId: document.workspaceId,
         type: "DOCUMENT_EXPIRING_SOON",
@@ -223,7 +229,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
     const expired = days < 0;
     if (!expired && !WARNING_WINDOWS.has(days)) continue;
 
-    await notify(result, {
+    await notify(result, digest, {
       companyId: document.companyId,
       workspaceId: document.workspaceId,
       type: expired
@@ -256,19 +262,37 @@ export async function runDailyNotificationChecks(now = new Date()) {
     else result.documentExpiring++;
   }
 
+  await sendDigests(result, digest);
+
   return result;
 }
 
 type DailyNotificationResult = Awaited<ReturnType<typeof runDailyNotificationChecks>>;
 type NotificationInput = Parameters<typeof createNotification>[0];
 
+type CreatedNotification = Awaited<ReturnType<typeof createNotification>>[number];
+type DigestQueue = Map<
+  string,
+  { recipient: DeferredEmailRecipient; notifications: CreatedNotification[] }
+>;
+
 async function notify(
   result: DailyNotificationResult,
+  digest: DigestQueue,
   input: NotificationInput,
 ) {
   result.processed++;
   try {
-    const created = await createNotification(input);
+    // O e-mail sai depois, num resumo único por pessoa (sendDigests).
+    const created = await createNotification({ ...input, deferEmail: true });
+    for (const notification of created) {
+      const recipient = notification.deferredEmailTo;
+      if (!recipient) continue;
+      const key = recipient.email.trim().toLowerCase();
+      const entry = digest.get(key) ?? { recipient, notifications: [] };
+      entry.notifications.push(notification);
+      digest.set(key, entry);
+    }
     result.created += created.length;
     result.sent += created.filter((notification) => notification.status === "SENT").length;
     result.failed += created.filter(
@@ -277,6 +301,22 @@ async function notify(
     if (created.length === 0) result.ignored++;
   } catch {
     result.failed++;
+  }
+}
+
+async function sendDigests(
+  result: DailyNotificationResult,
+  digest: DigestQueue,
+) {
+  for (const { recipient, notifications } of digest.values()) {
+    try {
+      const delivery = await sendNotificationDigestEmail(recipient, notifications);
+      result.digestEmails++;
+      if (delivery.status === "SENT") result.sent += delivery.count;
+      else result.failed += delivery.count;
+    } catch {
+      result.failed += notifications.length;
+    }
   }
 }
 

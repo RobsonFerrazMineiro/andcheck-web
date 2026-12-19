@@ -99,7 +99,8 @@ export async function getNotifications(filter: NotificationFilter = "all") {
         ...filterWhere(parsedFilter),
       },
       orderBy: { createdAt: "desc" },
-      take: 100,
+      // A página mostra 30 por vez ("Mostrar mais") e filtra no cliente.
+      take: 500,
       select: {
         id: true,
         type: true,

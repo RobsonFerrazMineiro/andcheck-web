@@ -7,7 +7,10 @@ import {
 } from "@/lib/notifications/catalog";
 import { AuditAction, AuditEntityType, createAuditLog } from "@/lib/audit";
 import { normalizeEmail, sendEmail } from "@/lib/notifications/email";
-import { buildNotificationEmail } from "@/lib/notifications/email-template";
+import {
+  buildNotificationDigestEmail,
+  buildNotificationEmail,
+} from "@/lib/notifications/email-template";
 import { prisma } from "@/lib/prisma";
 import {
   CompanyWorkspaceRole,
@@ -35,7 +38,14 @@ type CreateNotificationInput = {
   channels?: NotificationChannel[];
   metadata?: Prisma.InputJsonValue;
   referenceDate?: Date | string | null;
+  /**
+   * Não envia o e-mail agora: devolve o destinatário em `deferredEmailTo`
+   * para quem chamou juntar tudo num e-mail-resumo (aviso diário).
+   */
+  deferEmail?: boolean;
 };
+
+export type DeferredEmailRecipient = Pick<NotificationRecipient, "name" | "email">;
 
 type NotificationRecipient = {
   id: string;
@@ -52,7 +62,11 @@ export async function createNotification(input: CreateNotificationInput) {
       input.severity ?? NOTIFICATION_DEFAULT_SEVERITY[input.type];
     const channels = normalizeChannels(input.channels, severity);
     const recipients = await resolveRecipients(input);
-    const created = [];
+    const created: Array<
+      NonNullable<Awaited<ReturnType<typeof findNotificationWithContext>>> & {
+        deferredEmailTo?: DeferredEmailRecipient;
+      }
+    > = [];
 
     for (const recipient of recipients) {
       const preference = await prisma.notificationPreference.findUnique({
@@ -111,15 +125,19 @@ export async function createNotification(input: CreateNotificationInput) {
         });
 
       if (!notification) continue;
-      const notificationWithContext = await prisma.notification.findUnique({
-        where: { id: notification.id },
-        include: {
-          company: { select: { name: true } },
-          workspace: { select: { name: true } },
-        },
-      });
+      const notificationWithContext = await findNotificationWithContext(
+        notification.id,
+      );
       if (!notificationWithContext) continue;
-      created.push(notificationWithContext);
+      const deferEmail = shouldSendEmail && input.deferEmail === true;
+      created.push(
+        deferEmail
+          ? {
+              ...notificationWithContext,
+              deferredEmailTo: { name: recipient.name, email: recipient.email },
+            }
+          : notificationWithContext,
+      );
 
       await createAuditLog({
         entityType: AuditEntityType.NOTIFICATION,
@@ -140,7 +158,7 @@ export async function createNotification(input: CreateNotificationInput) {
         workspaceId: notificationWithContext.workspaceId,
       });
 
-      if (shouldSendEmail) {
+      if (shouldSendEmail && !deferEmail) {
         try {
           const delivery = await sendNotificationEmail(
             notificationWithContext,
@@ -279,6 +297,117 @@ export async function sendNotificationEmail(
     ]);
     return { status: "FAILED" as const };
   }
+}
+
+function findNotificationWithContext(id: string) {
+  return prisma.notification.findUnique({
+    where: { id },
+    include: {
+      company: { select: { name: true } },
+      workspace: { select: { name: true } },
+    },
+  });
+}
+
+type DigestNotification = Parameters<typeof sendNotificationEmail>[0];
+
+/**
+ * Envia um único e-mail com várias notificações (resumo do aviso diário).
+ * Com só uma notificação, usa o e-mail individual de sempre.
+ * Cada notificação ganha seu registro de envio e fica SENT ou FAILED.
+ */
+export async function sendNotificationDigestEmail(
+  recipient: DeferredEmailRecipient,
+  notifications: DigestNotification[],
+): Promise<{ status: "SENT" | "FAILED"; count: number }> {
+  if (notifications.length === 0) return { status: "SENT", count: 0 };
+  if (notifications.length === 1) {
+    const delivery = await sendNotificationEmail(notifications[0], recipient);
+    return { status: delivery?.status ?? "FAILED", count: 1 };
+  }
+
+  const ids = notifications.map((notification) => notification.id);
+  const email = normalizeEmail(recipient.email);
+  if (!email) {
+    await prisma.notification.updateMany({
+      where: { id: { in: ids } },
+      data: {
+        status: "FAILED",
+        failedAt: new Date(),
+        error: "Destinatario de e-mail invalido.",
+      },
+    });
+    return { status: "FAILED", count: ids.length };
+  }
+
+  const content = buildNotificationDigestEmail({
+    recipientName: recipient.name,
+    occurredAt: new Date(),
+    items: notifications.map((notification) => ({
+      title: notification.title,
+      message: notification.message,
+      severity: notification.severity,
+      entityType: notification.entityType,
+      entityId: notification.entityId,
+      companyName: notification.company?.name,
+      workspaceName: notification.workspace?.name,
+    })),
+  });
+
+  const logs = await prisma.$transaction(
+    notifications.map((notification) =>
+      prisma.emailDeliveryLog.create({
+        data: {
+          notificationId: notification.id,
+          recipientEmail: email,
+          subject: content.subject,
+          status: "PENDING",
+          provider: process.env.EMAIL_PROVIDER || "mock",
+        },
+      }),
+    ),
+  );
+  const logIds = logs.map((log) => log.id);
+
+  const result = await sendEmail({
+    to: email,
+    subject: content.subject,
+    html: content.html,
+    text: content.text,
+  });
+  const now = new Date();
+
+  if (result.success) {
+    await prisma.$transaction([
+      prisma.emailDeliveryLog.updateMany({
+        where: { id: { in: logIds } },
+        data: {
+          status: "SENT",
+          provider: result.provider,
+          providerMessageId: result.providerMessageId ?? null,
+          sentAt: now,
+        },
+      }),
+      prisma.notification.updateMany({
+        where: { id: { in: ids } },
+        data: { status: "SENT", sentAt: now, error: null },
+      }),
+    ]);
+    return { status: "SENT", count: ids.length };
+  }
+
+  const message = result.error ?? "Falha ao enviar e-mail.";
+  await prisma.$transaction([
+    prisma.emailDeliveryLog.updateMany({
+      where: { id: { in: logIds } },
+      data: { status: "FAILED", failedAt: now, error: message },
+    }),
+    prisma.notification.updateMany({
+      where: { id: { in: ids } },
+      data: { status: "FAILED", failedAt: now, error: message },
+    }),
+  ]);
+  return { status: "FAILED", count: ids.length };
 }
 
 async function resolveRecipients(input: CreateNotificationInput) {

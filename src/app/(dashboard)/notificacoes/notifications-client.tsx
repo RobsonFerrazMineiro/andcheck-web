@@ -4,10 +4,18 @@ import { NotificationBulkActions } from "@/components/notifications/notification
 import { NotificationListActions } from "@/components/notifications/notification-list-actions";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { EmptyState } from "@/components/shared/empty-state";
-import { FilterShell } from "@/components/shared/filter-shell";
+import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import {
+  ActiveFilterChips,
+  MultiSelectFilter,
+  type ActiveFilterChip,
+} from "@/components/shared/multi-select-filter";
+import { ShowMoreButton } from "@/components/shared/show-more-button";
+import { Input } from "@/components/ui/input";
+import { usePagedList } from "@/hooks/use-paged-list";
+import { summarizeSelection, toggleSelection } from "@/lib/filter-selection";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   markNotificationAsRead,
   type NotificationFilter,
@@ -23,20 +31,22 @@ import {
   isNotificationUnread,
   notificationSummary,
 } from "@/lib/notifications/format";
+import {
+  filtersFromLegacyParam,
+  groupNotificationsByDay,
+  matchesNotificationFilters,
+  NOTIFICATION_GROUP_OPTIONS,
+  NOTIFICATION_READ_OPTIONS,
+  NOTIFICATION_SEVERITY_OPTIONS,
+  notificationGroupLabel,
+  type NotificationListFilters,
+} from "@/lib/notifications/list";
 import { cn } from "@/lib/utils";
 import { useOfflineEntityCache } from "@/lib/offline/use-offline-entity-cache";
-import { Bell } from "lucide-react";
+import { Bell, Search } from "lucide-react";
+import { useState } from "react";
 import Link from "next/link";
 
-const FILTERS: { value: NotificationFilter; label: string }[] = [
-  { value: "all", label: "Todas" },
-  { value: "unread", label: "Não lidas" },
-  { value: "critical", label: "Críticas" },
-  { value: "scaffolds", label: "Andaimes" },
-  { value: "inspections", label: "Inspeções" },
-  { value: "nonconformities", label: "NCs" },
-  { value: "documents", label: "Documentos" },
-];
 
 export type NotificationRow = {
   id: string;
@@ -68,9 +78,67 @@ export function NotificationsClient({
     initialData,
   });
 
-  const filtered = notifications.filter((notification) =>
-    matchesFilter(notification, filter),
+  const [filters, setFilters] = useState<NotificationListFilters>(() =>
+    filtersFromLegacyParam(filter),
   );
+  const activeCount = notifications.filter(
+    (notification) => notification.status !== "ARCHIVED",
+  ).length;
+  const filtered = notifications.filter((notification) =>
+    matchesNotificationFilters(notification, filters),
+  );
+  const paged = usePagedList(filtered, JSON.stringify(filters));
+
+  const readSummary = summarizeSelection(
+    filters.read,
+    NOTIFICATION_READ_OPTIONS,
+    "Lidas e não lidas",
+  );
+  const severitySummary = summarizeSelection(
+    filters.severity,
+    NOTIFICATION_SEVERITY_OPTIONS,
+    "Todas gravidades",
+  );
+  const groupSummary = summarizeSelection(
+    filters.group,
+    NOTIFICATION_GROUP_OPTIONS,
+    "Todos tipos",
+  );
+  const optionLabel = (
+    options: readonly { value: string; label: string }[],
+    value: string,
+  ) => options.find((option) => option.value === value)?.label ?? value;
+  const chipsFor = (
+    key: "read" | "severity" | "group",
+    options: readonly { value: string; label: string }[],
+  ): ActiveFilterChip[] =>
+    filters[key].map((value) => ({
+      key: `${key}:${value}`,
+      label: optionLabel(options, value),
+      onRemove: () =>
+        setFilters((current) => ({
+          ...current,
+          [key]: toggleSelection(current[key], value),
+        })),
+    }));
+  const activeChips: ActiveFilterChip[] = [
+    ...(filters.search
+      ? [
+          {
+            key: "search",
+            label: `Busca: ${filters.search}`,
+            onRemove: () =>
+              setFilters((current) => ({ ...current, search: "" })),
+          },
+        ]
+      : []),
+    ...chipsFor("read", NOTIFICATION_READ_OPTIONS),
+    ...chipsFor("severity", NOTIFICATION_SEVERITY_OPTIONS),
+    ...chipsFor("group", NOTIFICATION_GROUP_OPTIONS),
+  ];
+  function clearAllFilters() {
+    setFilters({ search: "", read: [], severity: [], group: [] });
+  }
 
   return (
     <div className="space-y-5">
@@ -109,33 +177,63 @@ export function NotificationsClient({
 
       <MobileFilterPanel
         title="Filtros de notificação"
-        description="Filtre o histórico por status ou tipo de evento."
-        summary={`${filtered.length}/${notifications.length} · ${
-          FILTERS.find((item) => item.value === filter)?.label ?? "Todas"
-        }`}
+        description="Filtre o histórico por situação, gravidade ou tipo."
+        summary={`${filtered.length}/${activeCount} · ${readSummary} · ${severitySummary} · ${groupSummary}`}
       >
-      <FilterShell
-        title="Filtros"
-        meta={`${filtered.length}/${notifications.length}`}
-        contentClassName="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap"
-      >
-        {FILTERS.map((item) => (
-          <Button
-            key={item.value}
-            asChild
-            variant={filter === item.value ? "default" : "ghost"}
-            size="sm"
-            className={`${control.buttonSm} px-3 ${
-              filter === item.value ? "" : surface.outlinedChip
-            }`}
-          >
-            <Link href={`/notificacoes?filter=${item.value}`}>
-              {item.label}
-            </Link>
-          </Button>
-        ))}
-      </FilterShell>
+        <FilterShell
+          title="Filtros"
+          meta={`${filtered.length}/${activeCount}`}
+          contentClassName="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_170px_170px_170px]"
+        >
+          <FilterField label="Busca">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/50" />
+              <Input
+                placeholder="Buscar por andaime, NC, documento ou empresa..."
+                value={filters.search}
+                onChange={(event) =>
+                  setFilters((current) => ({
+                    ...current,
+                    search: event.target.value,
+                  }))
+                }
+                className={control.inputSmWithIcon}
+              />
+            </div>
+          </FilterField>
+          <FilterField label="Situação">
+            <MultiSelectFilter
+              label="Situação"
+              options={NOTIFICATION_READ_OPTIONS}
+              selected={filters.read}
+              onChange={(read) => setFilters((current) => ({ ...current, read }))}
+              emptyLabel="Lidas e não lidas"
+            />
+          </FilterField>
+          <FilterField label="Gravidade">
+            <MultiSelectFilter
+              label="Gravidade"
+              options={NOTIFICATION_SEVERITY_OPTIONS}
+              selected={filters.severity}
+              onChange={(severity) =>
+                setFilters((current) => ({ ...current, severity }))
+              }
+              emptyLabel="Todas gravidades"
+            />
+          </FilterField>
+          <FilterField label="Tipo">
+            <MultiSelectFilter
+              label="Tipo"
+              options={NOTIFICATION_GROUP_OPTIONS}
+              selected={filters.group}
+              onChange={(group) => setFilters((current) => ({ ...current, group }))}
+              emptyLabel="Todos tipos"
+            />
+          </FilterField>
+        </FilterShell>
       </MobileFilterPanel>
+
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAllFilters} />
 
       <section className={surface.panel}>
         <div className={surface.panelHeaderSubtle}>
@@ -153,88 +251,105 @@ export function NotificationsClient({
               className="border-dashed"
             />
           ) : (
-            filtered.map((notification) => {
-              const unread = isNotificationUnread(notification.status);
-              const summary = notificationSummary(notification);
-              const href = notificationEntityPath(
-                notification.entityType,
-                notification.entityId,
-              );
-              return (
-                <div
-                  key={notification.id}
-                  className={cn(
-                    "grid gap-3 p-4 md:grid-cols-[1fr_auto]",
-                    surface.mutedInset,
-                    unread && "border-l-4 border-l-primary bg-primary/5",
-                  )}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      {unread && <Badge>Não lida</Badge>}
-                      <Badge
-                        variant={
-                          notification.severity === "CRITICAL"
-                            ? "destructive"
-                            : "outline"
-                        }
+            <>
+              {groupNotificationsByDay(paged.visible).map((dayGroup) => (
+                <div key={dayGroup.key} className="space-y-3">
+                  <h3
+                    className={`${typography.pageEyebrow} pt-1 text-muted-foreground first:pt-0`}
+                  >
+                    {dayGroup.label}
+                  </h3>
+                  {dayGroup.items.map((notification) => {
+                    const unread = isNotificationUnread(notification.status);
+                    const summary = notificationSummary(notification);
+                    const href = notificationEntityPath(
+                      notification.entityType,
+                      notification.entityId,
+                    );
+                    return (
+                      <div
+                        key={notification.id}
+                        className={cn(
+                          "grid gap-3 p-4 md:grid-cols-[1fr_auto]",
+                          surface.mutedInset,
+                          unread && "border-l-4 border-l-primary bg-primary/5",
+                        )}
                       >
-                        {severityLabel(notification.severity)}
-                      </Badge>
-                      <Badge variant="secondary">
-                        {groupLabel(notification.type)}
-                      </Badge>
-                      <span
-                        className={`${typography.bodyMuted} text-muted-foreground`}
-                        title={formatNotificationDateTime(notification.createdAt)}
-                      >
-                        {formatNotificationTime(notification.createdAt)}
-                      </span>
-                    </div>
-                    <h2
-                      className={cn(
-                        "mt-3",
-                        typography.bodyStrong,
-                        !unread && "font-normal text-muted-foreground",
-                      )}
-                    >
-                      <Link
-                        href={href}
-                        className="hover:underline"
-                        onClick={() => {
-                          if (unread) {
-                            void markNotificationAsRead(notification.id).catch(
-                              () => undefined,
-                            );
-                          }
-                        }}
-                      >
-                        {notification.title}
-                      </Link>
-                    </h2>
-                    {summary ? (
-                      <p className={`mt-1 ${typography.sectionDescription} text-muted-foreground`}>
-                        {summary}
-                      </p>
-                    ) : null}
-                    <p className={`mt-2 ${typography.sectionDescription} text-muted-foreground`}>
-                      {notification.company.name}
-                      {notification.workspace?.name
-                        ? ` / ${notification.workspace.name}`
-                        : ""}
-                    </p>
-                  </div>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {unread && <Badge>Não lida</Badge>}
+                            <Badge
+                              variant={
+                                notification.severity === "CRITICAL"
+                                  ? "destructive"
+                                  : "outline"
+                              }
+                            >
+                              {severityLabel(notification.severity)}
+                            </Badge>
+                            <Badge variant="secondary">
+                              {notificationGroupLabel(notification)}
+                            </Badge>
+                            <span
+                              className={`${typography.bodyMuted} text-muted-foreground`}
+                              title={formatNotificationDateTime(notification.createdAt)}
+                            >
+                              {formatNotificationTime(notification.createdAt)}
+                            </span>
+                          </div>
+                          <h2
+                            className={cn(
+                              "mt-3",
+                              typography.bodyStrong,
+                              !unread && "font-normal text-muted-foreground",
+                            )}
+                          >
+                            <Link
+                              href={href}
+                              className="hover:underline"
+                              onClick={() => {
+                                if (unread) {
+                                  void markNotificationAsRead(notification.id).catch(
+                                    () => undefined,
+                                  );
+                                }
+                              }}
+                            >
+                              {notification.title}
+                            </Link>
+                          </h2>
+                          {summary ? (
+                            <p className={`mt-1 ${typography.sectionDescription} text-muted-foreground`}>
+                              {summary}
+                            </p>
+                          ) : null}
+                          <p className={`mt-2 ${typography.sectionDescription} text-muted-foreground`}>
+                            {notification.company.name}
+                            {notification.workspace?.name
+                              ? ` / ${notification.workspace.name}`
+                              : ""}
+                          </p>
+                        </div>
 
-                  <NotificationListActions
-                    id={notification.id}
-                    title={notification.title}
-                    href={href}
-                    status={notification.status}
-                    disabled={isOfflineFallback}
-                  />
+                        <NotificationListActions
+                          id={notification.id}
+                          title={notification.title}
+                          href={href}
+                          status={notification.status}
+                          disabled={isOfflineFallback}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })
+              ))}
+              <ShowMoreButton
+                shown={paged.shown}
+                total={paged.total}
+                hasMore={paged.hasMore}
+                onShowMore={paged.showMore}
+              />
+            </>
           )}
         </div>
       </section>
@@ -242,40 +357,9 @@ export function NotificationsClient({
   );
 }
 
-function matchesFilter(notification: NotificationRow, filter: NotificationFilter) {
-  if (filter === "all") return notification.status !== "ARCHIVED";
-  if (filter === "unread") {
-    return !["READ", "ARCHIVED"].includes(notification.status);
-  }
-  if (filter === "critical") {
-    return (
-      notification.severity === "CRITICAL" &&
-      notification.status !== "ARCHIVED"
-    );
-  }
-  return groupLabel(notification.type).toLowerCase() === filterLabel(filter);
-}
-
-function filterLabel(filter: NotificationFilter) {
-  if (filter === "scaffolds") return "andaimes";
-  if (filter === "inspections") return "inspeções";
-  if (filter === "nonconformities") return "ncs";
-  if (filter === "documents") return "documentos";
-  return filter;
-}
-
 function severityLabel(severity: string) {
   if (severity === "CRITICAL") return "Crítica";
   if (severity === "WARNING") return "Atenção";
   if (severity === "SUCCESS") return "Sucesso";
   return "Info";
-}
-
-function groupLabel(type: keyof typeof NOTIFICATION_ENTITY_GROUPS) {
-  const group = NOTIFICATION_ENTITY_GROUPS[type];
-  if (group === "SCAFFOLD") return "Andaimes";
-  if (group === "INSPECTION") return "Inspeções";
-  if (group === "NONCONFORMITY") return "NCs";
-  if (group === "DOCUMENT") return "Documentos";
-  return "Geral";
 }

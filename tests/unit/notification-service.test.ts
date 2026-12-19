@@ -6,8 +6,10 @@ const prismaMocks = vi.hoisted(() => ({
   notificationCreate: vi.fn(),
   notificationFindUnique: vi.fn(),
   notificationUpdate: vi.fn(),
+  notificationUpdateMany: vi.fn(),
   emailDeliveryLogCreate: vi.fn(),
   emailDeliveryLogUpdate: vi.fn(),
+  emailDeliveryLogUpdateMany: vi.fn(),
   transaction: vi.fn(),
   createAuditLog: vi.fn(),
 }));
@@ -24,10 +26,12 @@ vi.mock("@/lib/prisma", () => ({
       create: prismaMocks.notificationCreate,
       findUnique: prismaMocks.notificationFindUnique,
       update: prismaMocks.notificationUpdate,
+      updateMany: prismaMocks.notificationUpdateMany,
     },
     emailDeliveryLog: {
       create: prismaMocks.emailDeliveryLogCreate,
       update: prismaMocks.emailDeliveryLogUpdate,
+      updateMany: prismaMocks.emailDeliveryLogUpdateMany,
     },
     $transaction: prismaMocks.transaction,
   },
@@ -291,6 +295,76 @@ describe("notification service email flow", () => {
     expect(prismaMocks.emailDeliveryLogUpdate).toHaveBeenCalledWith(
       expect.objectContaining({
         where: { id: "log-2" },
+        data: expect.objectContaining({ status: "SENT" }),
+      }),
+    );
+  });
+
+  it("defers the email when asked and returns the recipient for the digest", async () => {
+    const { createNotification } = await import("@/lib/notifications/service");
+    prismaMocks.userFindMany.mockResolvedValue([
+      activeUser("user-1", "admin@andcheck.com", ["ADMIN_EMPRESA"]),
+    ]);
+    prismaMocks.notificationPreferenceFindUnique.mockResolvedValue({
+      internal: true,
+      email: true,
+    });
+    prismaMocks.notificationCreate.mockResolvedValue({ id: "notification-1" });
+    prismaMocks.notificationFindUnique.mockResolvedValue(notificationRecord());
+
+    const created = await createNotification({
+      companyId: "company-1",
+      workspaceId: "workspace-1",
+      type: "SCAFFOLD_REJECTED",
+      severity: "WARNING",
+      title: "Andaime AND-001 reprovado",
+      message: "O andaime AND-001 foi reprovado.",
+      entityType: "SCAFFOLD",
+      entityId: "scaffold-1",
+      channels: ["INTERNAL", "EMAIL"],
+      deferEmail: true,
+    });
+
+    expect(prismaMocks.emailDeliveryLogCreate).not.toHaveBeenCalled();
+    expect(created[0]?.deferredEmailTo).toEqual(
+      expect.objectContaining({ email: "admin@andcheck.com" }),
+    );
+  });
+
+  it("sends one digest email for several notifications", async () => {
+    const { sendNotificationDigestEmail } = await import(
+      "@/lib/notifications/service"
+    );
+    prismaMocks.emailDeliveryLogCreate
+      .mockResolvedValueOnce({ id: "log-1" })
+      .mockResolvedValueOnce({ id: "log-2" });
+    prismaMocks.emailDeliveryLogUpdateMany.mockResolvedValue({ count: 2 });
+    prismaMocks.notificationUpdateMany.mockResolvedValue({ count: 2 });
+
+    const result = await sendNotificationDigestEmail(
+      { name: "Admin", email: "admin@andcheck.com" },
+      [
+        notificationRecord(),
+        notificationRecord({
+          id: "notification-2",
+          severity: "CRITICAL",
+          title: "Andaime AND-002 vencido",
+        }),
+      ],
+    );
+
+    expect(result).toEqual({ status: "SENT", count: 2 });
+    expect(prismaMocks.emailDeliveryLogCreate).toHaveBeenCalledTimes(2);
+    expect(prismaMocks.emailDeliveryLogCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          subject: expect.stringContaining("Resumo diário"),
+        }),
+      }),
+    );
+    expect(prismaMocks.notificationUpdateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: { in: ["notification-1", "notification-2"] } },
         data: expect.objectContaining({ status: "SENT" }),
       }),
     );

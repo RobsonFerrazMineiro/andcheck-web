@@ -5,7 +5,10 @@ import {
   createResendEmailProvider,
   sendEmail,
 } from "@/lib/notifications/email";
-import { buildNotificationEmail } from "@/lib/notifications/email-template";
+import {
+  buildNotificationDigestEmail,
+  buildNotificationEmail,
+} from "@/lib/notifications/email-template";
 
 const originalEnv = {
   EMAIL_PROVIDER: process.env.EMAIL_PROVIDER,
@@ -189,3 +192,47 @@ describe("notification email template", () => {
     expect(email.text).toContain("Status: Aprovado");
   });
 });
+
+describe("notification digest email", () => {
+  it("junta vencidos e próximos do vencimento num e-mail só", () => {
+    const email = buildNotificationDigestEmail({
+      recipientName: "Ana",
+      occurredAt: new Date("2026-12-19T10:00:00Z"),
+      appBaseUrl: "https://app.andcheck.com.br",
+      items: [
+        {
+          title: "Andaime AND-002 próximo do vencimento",
+          message: "O andaime AND-002 vence em 3 dia(s).",
+          severity: "WARNING",
+          entityType: "SCAFFOLD",
+          entityId: "s2",
+        },
+        {
+          title: "Andaime AND-001 vencido",
+          message: "O andaime AND-001 está vencido.",
+          severity: "CRITICAL",
+          entityType: "SCAFFOLD",
+          entityId: "s1",
+        },
+        {
+          title: "NC NC-001 vencida",
+          message: "A não conformidade NC-001 está vencida.",
+          severity: "CRITICAL",
+          entityType: "NONCONFORMITY",
+          entityId: "nc1",
+        },
+      ],
+    });
+
+    expect(email.subject).toBe(
+      "[AndCheck] Resumo diário: 2 vencidos e 1 próximo do vencimento",
+    );
+    expect(email.text.indexOf("Vencidos (2)")).toBeLessThan(
+      email.text.indexOf("Próximos do vencimento (1)"),
+    );
+    expect(email.html).toContain("https://app.andcheck.com.br/andaimes/s1");
+    expect(email.html).toContain("https://app.andcheck.com.br/nao-conformidades/nc1");
+    expect(email.html).toContain("Olá, <strong");
+  });
+});
+

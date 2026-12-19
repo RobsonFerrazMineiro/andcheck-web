@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   createNotification: vi.fn(),
+  sendNotificationDigestEmail: vi.fn(),
   scaffoldFindMany: vi.fn(),
   nonConformityFindMany: vi.fn(),
   documentFindMany: vi.fn(),
@@ -10,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/notifications/service", () => ({
   createNotification: mocks.createNotification,
+  sendNotificationDigestEmail: mocks.sendNotificationDigestEmail,
 }));
 
 vi.mock("@/lib/prisma", () => ({
@@ -168,5 +170,48 @@ describe("runDailyNotificationChecks", () => {
         }),
       }),
     );
+  });
+
+  it("junta os e-mails do dia num resumo por pessoa", async () => {
+    const { runDailyNotificationChecks } = await import(
+      "@/lib/notifications/scheduled"
+    );
+    const scaffold = (id: string, code: string) => ({
+      id,
+      code,
+      status: "liberado",
+      area: "Área 1",
+      companyId: "company-a",
+      workspaceId: "workspace-a",
+      validity_date: new Date("2026-07-20T12:00:00.000Z"),
+    });
+    mocks.scaffoldFindMany.mockResolvedValue([
+      scaffold("s1", "AND-001"),
+      scaffold("s2", "AND-002"),
+    ]);
+    const recipient = { name: "Ana", email: "Ana@Empresa.com" };
+    mocks.createNotification
+      .mockResolvedValueOnce([
+        { id: "n1", status: "PENDING", deferredEmailTo: recipient },
+      ])
+      .mockResolvedValueOnce([
+        { id: "n2", status: "PENDING", deferredEmailTo: { ...recipient, email: "ana@empresa.com" } },
+      ]);
+    mocks.sendNotificationDigestEmail.mockResolvedValue({ status: "SENT", count: 2 });
+
+    const result = await runDailyNotificationChecks(
+      new Date("2026-07-25T12:00:00.000Z"),
+    );
+
+    expect(mocks.createNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ deferEmail: true }),
+    );
+    expect(mocks.sendNotificationDigestEmail).toHaveBeenCalledTimes(1);
+    expect(mocks.sendNotificationDigestEmail).toHaveBeenCalledWith(
+      recipient,
+      [expect.objectContaining({ id: "n1" }), expect.objectContaining({ id: "n2" })],
+    );
+    expect(result.digestEmails).toBe(1);
+    expect(result.sent).toBe(2);
   });
 });
