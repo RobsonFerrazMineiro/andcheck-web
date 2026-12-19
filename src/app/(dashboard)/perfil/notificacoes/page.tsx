@@ -5,6 +5,7 @@ import {
 } from "@/lib/actions/notification-actions";
 import { surface, typography } from "@/lib/design-system";
 import { Bell } from "lucide-react";
+import { ProfileTabs } from "../profile-tabs";
 
 export default async function PerfilNotificacoesPage() {
   const [preferences, emailStatus] = await Promise.all([
@@ -19,7 +20,7 @@ export default async function PerfilNotificacoesPage() {
           className={`mb-1 flex items-center gap-2 ${typography.pageEyebrow} text-muted-foreground`}
         >
           <Bell className="size-4" />
-          Conta e preferências
+          Conta e segurança
         </p>
         <h1 className={`${typography.pageTitle} text-foreground`}>
           Preferências de Notificação
@@ -28,6 +29,8 @@ export default async function PerfilNotificacoesPage() {
           Escolha quais alertas deseja receber dentro do sistema e por e-mail.
         </p>
       </div>
+
+      <ProfileTabs />
 
       <section className={surface.panel}>
         <div className={surface.panelHeaderSubtle}>

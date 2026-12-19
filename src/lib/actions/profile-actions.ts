@@ -6,12 +6,19 @@ import { revalidatePath } from "next/cache";
 import { AuditAction, AuditEntityType, createAuditLog } from "@/lib/audit";
 import { getCurrentUserAccess } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
-import { requiredText } from "@/lib/input-validation";
+import {
+  readPassword,
+  validatePasswordChange,
+  type PasswordField,
+} from "@/lib/profile";
 
 export type PasswordChangeState = {
   status: "idle" | "success" | "error";
   message: string;
+  field?: PasswordField;
 };
+
+const RECENT_ACCESS_LIMIT = 5;
 
 export async function getMyProfile() {
   const access = await getCurrentUserAccess();
@@ -30,13 +37,21 @@ export async function getMyProfile() {
   });
   if (!user || !user.is_active) throw new Error("Usuário não encontrado.");
 
-  const lastLogin = await prisma.auditLog.findFirst({
+  // Falhas de login são gravadas sem userId, então aqui só entram acessos
+  // que deram certo. O mais recente costuma ser a própria sessão atual.
+  const recentLogins = await prisma.auditLog.findMany({
     where: {
       userId: user.id,
       action: AuditAction.LOGIN,
     },
     orderBy: { createdAt: "desc" },
-    select: { createdAt: true },
+    take: RECENT_ACCESS_LIMIT,
+    select: {
+      createdAt: true,
+      browserName: true,
+      osName: true,
+      deviceType: true,
+    },
   });
 
   return {
@@ -49,11 +64,12 @@ export async function getMyProfile() {
     roleCodes: user.roles.map((userRole) => userRole.role.code),
     roleNames: user.roles.map((userRole) => userRole.role.name),
     company: user.company,
+    registration: user.registration,
     department: user.department,
     position: user.position,
     isActive: user.is_active,
     createdAt: user.created_at,
-    lastAccessAt: lastLogin?.createdAt ?? null,
+    recentAccesses: recentLogins,
   };
 }
 
@@ -63,38 +79,28 @@ export async function changeMyPassword(
 ): Promise<PasswordChangeState> {
   const access = await getCurrentUserAccess();
   if (!access) {
-    return { status: "error", message: "Sessao expirada. Entre novamente." };
+    return { status: "error", message: "Sessão expirada. Entre novamente." };
   }
 
-  let currentPassword: string;
-  let newPassword: string;
-  let confirmPassword: string;
-  try {
-    currentPassword = requiredText(
-      formData.get("currentPassword"),
-      "Senha atual",
-      256,
-    );
-    newPassword = requiredText(formData.get("newPassword"), "Nova senha", 256);
-    confirmPassword = requiredText(
-      formData.get("confirmPassword"),
-      "Confirmacao da senha",
-      256,
-    );
-  } catch {
-    return { status: "error", message: "Preencha todos os campos de senha." };
+  const currentPassword = readPassword(formData.get("currentPassword"));
+  const newPassword = readPassword(formData.get("newPassword"));
+  const confirmPassword = readPassword(formData.get("confirmPassword"));
+  const validationError = validatePasswordChange({
+    currentPassword,
+    newPassword,
+    confirmPassword,
+  });
+  if (validationError) {
+    return { status: "error", ...validationError };
   }
-  if (newPassword.length < 8) {
-    return { status: "error", message: "A nova senha deve ter pelo menos 8 caracteres." };
-  }
-  if (!/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
-    return { status: "error", message: "A nova senha deve conter letras e numeros." };
-  }
-  if (newPassword !== confirmPassword) {
-    return { status: "error", message: "A confirmação não confere com a nova senha." };
-  }
-  if (newPassword === currentPassword) {
-    return { status: "error", message: "A nova senha deve ser diferente da atual." };
+  // O login recusa senhas maiores que 256 caracteres; evita comparar textos
+  // enormes com o bcrypt.
+  if (currentPassword.length > 256) {
+    return {
+      status: "error",
+      field: "currentPassword",
+      message: "Senha atual incorreta.",
+    };
   }
 
   const user = await prisma.user.findUnique({
@@ -118,7 +124,11 @@ export async function changeMyPassword(
     user.password_hash,
   );
   if (!currentPasswordMatches) {
-    return { status: "error", message: "Senha atual incorreta." };
+    return {
+      status: "error",
+      field: "currentPassword",
+      message: "Senha atual incorreta.",
+    };
   }
 
   const newPasswordMatchesCurrentHash = await bcrypt.compare(
@@ -126,7 +136,11 @@ export async function changeMyPassword(
     user.password_hash,
   );
   if (newPasswordMatchesCurrentHash) {
-    return { status: "error", message: "A nova senha deve ser diferente da atual." };
+    return {
+      status: "error",
+      field: "newPassword",
+      message: "A nova senha deve ser diferente da atual.",
+    };
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 12);

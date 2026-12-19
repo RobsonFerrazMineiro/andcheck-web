@@ -1,7 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
-import { KeyRound, Loader2 } from "lucide-react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,6 +18,7 @@ import {
   type PasswordChangeState,
 } from "@/lib/actions/profile-actions";
 import { typography } from "@/lib/design-system";
+import { PASSWORD_RULE_TEXT, type PasswordField } from "@/lib/profile";
 import { toast } from "sonner";
 
 const INITIAL_STATE: PasswordChangeState = {
@@ -18,12 +26,19 @@ const INITIAL_STATE: PasswordChangeState = {
   message: "",
 };
 
+const RULE_ID = "password-rule";
+
 export function PasswordForm() {
   const formRef = useRef<HTMLFormElement>(null);
   const [state, formAction, pending] = useActionState(
     changeMyPassword,
     INITIAL_STATE,
   );
+  // Erro mostrado embaixo do campo; some quando a pessoa volta a digitar.
+  const [dismissedState, setDismissedState] =
+    useState<PasswordChangeState | null>(null);
+  const visibleError =
+    state.status === "error" && state !== dismissedState ? state : null;
 
   useEffect(() => {
     if (state.status === "success") {
@@ -31,34 +46,75 @@ export function PasswordForm() {
       formRef.current?.reset();
     }
     if (state.status === "error") {
-      toast.error(state.message);
+      if (state.field) {
+        formRef.current
+          ?.querySelector<HTMLInputElement>(`#${state.field}`)
+          ?.focus();
+      }
     }
   }, [state]);
 
+  // Envio manual: com action={...} o React limpa os campos mesmo quando a
+  // troca falha, e a pessoa teria de digitar tudo de novo.
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => formAction(formData));
+  }
+
+  function errorFor(field: PasswordField) {
+    return visibleError?.field === field ? visibleError.message : undefined;
+  }
+
+  function clearError(field: PasswordField) {
+    if (visibleError?.field === field) setDismissedState(state);
+  }
+
   return (
-    <form ref={formRef} action={formAction} className="space-y-4">
-      <div className="grid gap-3 md:grid-cols-3">
-        <PasswordField
+    <form
+      ref={formRef}
+      onSubmit={handleSubmit}
+      className="space-y-4"
+      noValidate
+    >
+      <div className="grid gap-3">
+        <PasswordInput
           id="currentPassword"
           label="Senha atual"
           autoComplete="current-password"
+          error={errorFor("currentPassword")}
+          onInput={() => clearError("currentPassword")}
         />
-        <PasswordField
+        <PasswordInput
           id="newPassword"
           label="Nova senha"
           autoComplete="new-password"
+          describedBy={RULE_ID}
+          error={errorFor("newPassword")}
+          onInput={() => clearError("newPassword")}
         />
-        <PasswordField
+        <PasswordInput
           id="confirmPassword"
-          label="Confirmar nova senha"
+          label="Repita a nova senha"
           autoComplete="new-password"
+          error={errorFor("confirmPassword")}
+          onInput={() => clearError("confirmPassword")}
         />
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <p className={`${typography.bodyMuted} text-muted-foreground`}>
-          Mínimo de 8 caracteres. A senha atual nunca é exibida ou registrada.
+      {visibleError && !visibleError.field ? (
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {visibleError.message}
         </p>
-        <Button type="submit" disabled={pending} className={typography.action}>
+      ) : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p id={RULE_ID} className={`${typography.bodyMuted} text-muted-foreground`}>
+          {PASSWORD_RULE_TEXT}
+        </p>
+        <Button
+          type="submit"
+          disabled={pending}
+          className={`${typography.action} sm:shrink-0`}
+        >
           {pending ? <Loader2 className="animate-spin" /> : <KeyRound />}
           Alterar senha
         </Button>
@@ -67,25 +123,62 @@ export function PasswordForm() {
   );
 }
 
-function PasswordField({
+function PasswordInput({
   id,
   label,
   autoComplete,
+  describedBy,
+  error,
+  onInput,
 }: {
-  id: string;
+  id: PasswordField;
   label: string;
   autoComplete: string;
+  describedBy?: string;
+  error?: string;
+  onInput: () => void;
 }) {
+  const [visible, setVisible] = useState(false);
+  const errorId = `${id}-error`;
+  const describedByIds =
+    [error ? errorId : null, describedBy].filter(Boolean).join(" ") || undefined;
+
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        name={id}
-        type="password"
-        autoComplete={autoComplete}
-        required
-      />
+      <div className="relative">
+        <Input
+          id={id}
+          name={id}
+          type={visible ? "text" : "password"}
+          autoComplete={autoComplete}
+          required
+          maxLength={256}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedByIds}
+          onInput={onInput}
+          className="pr-10"
+        />
+        <button
+          type="button"
+          onClick={() => setVisible((current) => !current)}
+          aria-label={visible ? `Ocultar ${label.toLowerCase()}` : `Mostrar ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          title={visible ? "Ocultar senha" : "Mostrar senha"}
+          className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {visible ? (
+            <EyeOff className="size-4" aria-hidden="true" />
+          ) : (
+            <Eye className="size-4" aria-hidden="true" />
+          )}
+        </button>
+      </div>
+      {error ? (
+        <p id={errorId} className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
