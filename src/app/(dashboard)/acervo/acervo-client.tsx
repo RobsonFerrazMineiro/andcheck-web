@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ShowMoreButton } from "@/components/shared/show-more-button";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
@@ -201,6 +203,10 @@ export function AcervoClient({
     );
   });
   const filtered = sortByDate(matching, (row) => row.dismantledAt, sortOrder);
+  const paged = usePagedList(
+    filtered,
+    JSON.stringify([search, companyFilter, workspaceFilter, areaFilter, periodStart, periodEnd, hasNcFilter, hasDocsFilter, sortOrder]),
+  );
   const toOptions = (values: string[]) =>
     values.map((value) => ({ value, label: value }));
   const companyOptions = toOptions(companies);
@@ -456,7 +462,7 @@ export function AcervoClient({
           />
         ) : (
           <div className={surface.listDivider}>
-            {filtered.map((row, index) => (
+            {paged.visible.map((row, index) => (
               <Link
                 key={row.id}
                 href={`/acervo/${encodeURIComponent(row.code)}`}
@@ -523,6 +529,12 @@ export function AcervoClient({
             ))}
           </div>
         )}
+        <ShowMoreButton
+          shown={paged.shown}
+          total={paged.total}
+          hasMore={paged.hasMore}
+          onShowMore={paged.showMore}
+        />
         <div
           className={`${surface.tableFooter} ${typography.panelSubtitle}`}
         >

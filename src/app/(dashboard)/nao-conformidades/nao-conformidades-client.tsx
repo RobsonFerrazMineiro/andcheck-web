@@ -14,6 +14,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ShowMoreButton } from "@/components/shared/show-more-button";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import {
   NON_CONFORMITY_CLASSIFICATION_LABELS,
@@ -219,6 +221,10 @@ export function NaoConformidadesClient({
     );
   });
   const filtered = sortByDate(matching, (nc) => nc.createdAt, sortOrder);
+  const paged = usePagedList(
+    filtered,
+    JSON.stringify([search, statusFilter, companyFilter, classificationFilter, responsibleFilter, dueFilter, sortOrder, scaffoldScope?.id]),
+  );
 
   const abertas = nonConformities.filter((nc) => nc.status === "OPEN").length;
   const emTratamento = nonConformities.filter((nc) =>
@@ -524,7 +530,7 @@ export function NaoConformidadesClient({
             ))}
           </div>
           <div className={surface.listDivider}>
-            {filtered.map((nc, index) => {
+            {paged.visible.map((nc, index) => {
               const company = nc.companyId ?? nc.scaffold.company ?? "-";
               const responsible = nc.responsibleUser?.name ?? "-";
               const overdue = isOverdue(nc);
@@ -614,12 +620,17 @@ export function NaoConformidadesClient({
               );
             })}
           </div>
+          <ShowMoreButton
+            shown={paged.shown}
+            total={paged.total}
+            hasMore={paged.hasMore}
+            onShowMore={paged.showMore}
+          />
           <div className={surface.panelFooter}>
             <p
               className={`${typography.panelSubtitle} text-muted-foreground/40`}
             >
               {filtered.length} registro(s) · Controle de tratativas · AndCheck
-              AndCheck
             </p>
           </div>
         </div>

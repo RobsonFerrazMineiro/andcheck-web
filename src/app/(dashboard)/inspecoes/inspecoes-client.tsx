@@ -13,6 +13,8 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ShowMoreButton } from "@/components/shared/show-more-button";
+import { usePagedList } from "@/hooks/use-paged-list";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import {
@@ -156,6 +158,10 @@ export function InspecoesClient({
     return matchSearch && matchResult && matchInspector && matchExpiration;
   });
   const filtered = sortByDate(matching, (i) => i.date, sortOrder);
+  const paged = usePagedList(
+    filtered,
+    JSON.stringify([search, resultFilter, expirationFilter, inspectorFilter, sortOrder, scaffoldScope?.id]),
+  );
   const resultSummary = summarizeSelection(
     resultFilter,
     INSPECTION_RESULT_OPTIONS,
@@ -332,7 +338,7 @@ export function InspecoesClient({
       ) : (
         <div className="space-y-3">
           <div className="andcheck-long-list grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {filtered.map((insp) => {
+            {paged.visible.map((insp) => {
               const displayStatus = getEffectiveInspectionStatus(
                 insp.result,
                 insp.date,
@@ -406,6 +412,12 @@ export function InspecoesClient({
               );
             })}
           </div>
+          <ShowMoreButton
+            shown={paged.shown}
+            total={paged.total}
+            hasMore={paged.hasMore}
+            onShowMore={paged.showMore}
+          />
           <p className={`${typography.panelSubtitle} text-muted-foreground/40`}>
             {filtered.length} registro(s) · Documento Controlado · AndCheck
           </p>
