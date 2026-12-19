@@ -22,6 +22,7 @@ import {
 } from "@/components/shared/non-conformity-badge";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -30,9 +31,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
 import { getExpirationFilterLabel } from "@/lib/filter-labels";
 import { humanizeCode } from "@/lib/human-readable";
+import {
+  DEFAULT_SORT_ORDER,
+  getSortOrderLabel,
+  isSortOrder,
+  sortByDate,
+} from "@/lib/list-order";
 import { useOfflineEntityCache } from "@/lib/offline/use-offline-entity-cache";
 
 export type NonConformityRow = {
@@ -88,6 +96,11 @@ export function NaoConformidadesClient({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [companyFilter, setCompanyFilter] = useState("all");
+  const [sortOrder, setSortOrder] = usePersistentChoice(
+    "nao-conformidades:ordem",
+    DEFAULT_SORT_ORDER,
+    isSortOrder,
+  );
   const [classificationFilter, setClassificationFilter] = useState("all");
   const [responsibleFilter, setResponsibleFilter] = useState("all");
   const [dueFilter, setDueFilter] = useState("all");
@@ -124,7 +137,7 @@ export function NaoConformidadesClient({
     [nonConformities],
   );
 
-  const filtered = nonConformities.filter((nc) => {
+  const matching = nonConformities.filter((nc) => {
     const company = nc.companyId ?? nc.scaffold.company ?? "-";
     const responsible = nc.responsibleUser?.name ?? "-";
     const text = [
@@ -176,6 +189,7 @@ export function NaoConformidadesClient({
       matchDue
     );
   });
+  const filtered = sortByDate(matching, (nc) => nc.createdAt, sortOrder);
 
   const abertas = nonConformities.filter((nc) => nc.status === "OPEN").length;
   const emTratamento = nonConformities.filter((nc) =>
@@ -294,12 +308,12 @@ export function NaoConformidadesClient({
 
       <MobileFilterPanel
         description="Busque e refine a lista de não conformidades."
-        summary={`${filtered.length}/${nonConformities.length} · ${statusSummary} · ${classificationSummary} · ${dueSummary}`}
+        summary={`${filtered.length}/${nonConformities.length} · ${statusSummary} · ${classificationSummary} · ${dueSummary} · ${getSortOrderLabel(sortOrder)}`}
       >
         <FilterShell
           title="Filtros"
           meta={`${filtered.length}/${nonConformities.length}`}
-          contentClassName="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_170px_170px_170px_170px_140px]"
+          contentClassName="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-[1.4fr_160px_160px_160px_160px_140px_180px]"
         >
           <FilterField label="Busca">
           <div className="relative">
@@ -393,6 +407,9 @@ export function NaoConformidadesClient({
               </SelectItem>
             </SelectContent>
           </Select>
+          </FilterField>
+          <FilterField label="Ordem (abertura)">
+            <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>

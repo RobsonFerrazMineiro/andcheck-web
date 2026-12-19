@@ -1,6 +1,7 @@
 import { format } from "date-fns";
 import {
   AlertTriangle,
+  ArrowDownUp,
   ArrowLeft,
   Building2,
   Calendar,
@@ -36,6 +37,7 @@ import { getDocumentTypeLabel } from "@/lib/document-types";
 import { humanizeCode } from "@/lib/human-readable";
 import { getInspectionResultLabel } from "@/lib/inspection-results";
 import { getScaffoldTypeLabel } from "@/lib/scaffold-types";
+import { getSortOrderLabel, sortByDate, type SortOrder } from "@/lib/list-order";
 
 type ArchivedAuditLog = {
   id: string;
@@ -438,10 +440,15 @@ function archivedAuditToHistoryEvent(
   };
 }
 
-type Props = { params: Promise<{ tag: string }> };
+type Props = {
+  params: Promise<{ tag: string }>;
+  searchParams: Promise<{ ordem?: string | string[] }>;
+};
 
-export default async function AcervoDetalhePage({ params }: Props) {
+export default async function AcervoDetalhePage({ params, searchParams }: Props) {
   const { tag } = await params;
+  const { ordem } = await searchParams;
+  const inspectionOrder: SortOrder = ordem === "antigos" ? "oldest" : "recent";
   const data = await getArchivedScaffoldByTag(decodeURIComponent(tag));
   if (!data) notFound();
 
@@ -662,13 +669,32 @@ export default async function AcervoDetalhePage({ params }: Props) {
       <ArchiveCard
         title="Histórico de Inspeções"
         icon={ClipboardCheck}
-        extra={`${scaffold.inspections.length} registro(s)`}
+        extra={
+          <span className="flex items-center gap-3">
+            {scaffold.inspections.length > 1 && (
+              <Link
+                href={`?ordem=${inspectionOrder === "oldest" ? "recentes" : "antigos"}`}
+                scroll={false}
+                className="inline-flex items-center gap-1 underline-offset-2 hover:text-foreground hover:underline"
+                title="Inverter ordem"
+              >
+                <ArrowDownUp className="size-3" />
+                {getSortOrderLabel(inspectionOrder)} primeiro
+              </Link>
+            )}
+            <span>{scaffold.inspections.length} registro(s)</span>
+          </span>
+        }
       >
         {scaffold.inspections.length === 0 ? (
           <EmptyLine icon={ClipboardCheck} text="Nenhuma inspeção registrada." />
         ) : (
           <div className={surface.listDivider}>
-            {scaffold.inspections.map((inspection) => (
+            {sortByDate(
+              scaffold.inspections,
+              (inspection) => inspection.date,
+              inspectionOrder,
+            ).map((inspection) => (
               <Link
                 key={inspection.id}
                 href={`/inspecoes/${inspection.id}`}
@@ -780,7 +806,7 @@ function ArchiveCard({
 }: {
   title: string;
   icon: React.ElementType;
-  extra?: string;
+  extra?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (

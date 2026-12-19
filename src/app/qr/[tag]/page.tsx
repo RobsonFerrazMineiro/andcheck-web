@@ -11,13 +11,15 @@ import {
   ClipboardCheck,
   Clock,
   MapPin,
-  ShieldCheck,
   User,
   Wrench,
   XCircle,
 } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+
+import andcheckLogo from "../../../../public/andcheck-logo.png";
 
 interface Props {
   params: Promise<{ tag: string }>;
@@ -116,9 +118,14 @@ export default async function QRPage({ params }: Props) {
     >
       <div className="w-full max-w-sm flex flex-col gap-3">
         <div className="flex items-center justify-center gap-2.5 py-2">
-          <ShieldCheck className="w-5 h-5 text-[#ea6a12]" />
-          <span className="text-[15px] font-black tracking-widest text-white uppercase">
-            AndCheck
+          <span className="inline-flex rounded-md bg-white px-2 py-0.5">
+            <Image
+              src={andcheckLogo}
+              alt="AndCheck"
+              width={132}
+              height={44}
+              priority
+            />
           </span>
           <span className="text-[11px] text-white/30 font-medium">
             NR-18 / NR-35

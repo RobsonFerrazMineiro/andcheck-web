@@ -2,8 +2,10 @@
 
 import { typography } from "@/lib/design-system";
 import { getUploadedFilePreviewUrl } from "@/lib/upload-file";
-import { Shield } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
+
+import andcheckIcon from "../../../public/icons/andcheck-escudo.png";
 
 type AuthenticatedCompanyBrandProps = {
   company: {
@@ -50,15 +52,13 @@ export function AuthenticatedCompanyBrand({
           {getInitials(company.name) || "AC"}
         </div>
       ) : (
-        <div
-          className="flex size-8 shrink-0 items-center justify-center bg-primary"
-          style={{
-            clipPath:
-              "polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%)",
-          }}
-        >
-          <Shield className="size-4 text-primary-foreground" />
-        </div>
+        <Image
+          src={andcheckIcon}
+          alt="AndCheck"
+          width={32}
+          height={32}
+          className="size-8 shrink-0"
+        />
       )}
 
       <div className="min-w-0 max-w-36">

@@ -3,6 +3,7 @@
 import { format } from "date-fns";
 import {
   AlertTriangle,
+  ArrowDownUp,
   Calendar,
   ChevronRight,
   ClipboardCheck,
@@ -22,7 +23,13 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { useExclusiveMenu } from "@/hooks/use-exclusive-menu";
+import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { surface, typography } from "@/lib/design-system";
+import {
+  DEFAULT_SORT_ORDER,
+  getSortOrderLabel,
+  isSortOrder,
+} from "@/lib/list-order";
 
 type LinkedInspection = {
   id: string;
@@ -76,14 +83,24 @@ export function LinkedRecordsButton({
   const [open, setOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(5);
   const containerRef = useRef<HTMLDivElement>(null);
+  const [sortOrder, setSortOrder] = usePersistentChoice(
+    "historico-andaime:ordem",
+    DEFAULT_SORT_ORDER,
+    isSortOrder,
+  );
   const { toggleMenu } = useExclusiveMenu(open, setOpen);
   const count = records.length;
   const isInspections = type === "inspections";
   const title = isInspections ? "Inspeções" : "Não Conformidades";
   const Icon = isInspections ? ClipboardCheck : ShieldAlert;
   const sortedRecords = useMemo(
-    () => [...records].sort((left, right) => recordTime(right) - recordTime(left)),
-    [records],
+    () =>
+      [...records].sort((left, right) =>
+        sortOrder === "oldest"
+          ? recordTime(left) - recordTime(right)
+          : recordTime(right) - recordTime(left),
+      ),
+    [records, sortOrder],
   );
   const visibleRecords = sortedRecords.slice(0, visibleCount);
   const hasMore = visibleCount < records.length;
@@ -151,6 +168,23 @@ export function LinkedRecordsButton({
                   {count} registro(s)
                 </p>
               </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+              {count > 1 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() =>
+                    setSortOrder(sortOrder === "oldest" ? "recent" : "oldest")
+                  }
+                  aria-label={`Ordem: ${getSortOrderLabel(sortOrder).toLowerCase()} primeiro. Clique para inverter.`}
+                  title="Inverter ordem"
+                >
+                  <ArrowDownUp className="size-3.5" />
+                  {getSortOrderLabel(sortOrder)}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -161,6 +195,7 @@ export function LinkedRecordsButton({
               >
                 <X className="size-3.5" />
               </Button>
+              </div>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto">

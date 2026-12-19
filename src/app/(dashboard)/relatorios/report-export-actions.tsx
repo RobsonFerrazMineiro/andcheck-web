@@ -228,6 +228,10 @@ function filterRows(report: ManagementReportData) {
     { Filtro: "Data inicial", Valor: report.filters.dateFrom },
     { Filtro: "Data final", Valor: report.filters.dateTo },
     {
+      Filtro: "Inspeções exportadas",
+      Valor: "Última liberação de cada andaime",
+    },
+    {
       Filtro: "Usuário que exportou",
       Valor: report.exportedBy || "Usuário autenticado",
     },

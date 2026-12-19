@@ -10,34 +10,53 @@ import {
   User,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import {
+  ActiveFilterChips,
+  MultiSelectFilter,
+  type ActiveFilterChip,
+} from "@/components/shared/multi-select-filter";
+import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { getEffectiveInspectionStatus } from "@/lib/scaffold-status";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
 import { getExpirationFilterLabel } from "@/lib/filter-labels";
+import {
+  matchesSelection,
+  summarizeSelection,
+  toggleSelection,
+} from "@/lib/filter-selection";
 import {
   getInspectionResultLabel,
   INSPECTION_RESULT_OPTIONS,
 } from "@/lib/inspection-results";
+import {
+  DEFAULT_SORT_ORDER,
+  getSortOrderLabel,
+  isSortOrder,
+  latestInspectionPerScaffold,
+  sortByDate,
+} from "@/lib/list-order";
 import { useOfflineEntityCache } from "@/lib/offline/use-offline-entity-cache";
 import {
   inspectionResultTone,
   SEMANTIC_TONE_CLASSES,
 } from "@/lib/semantic-tones";
+
+const EXPIRATION_OPTIONS = [
+  { value: "overdue", label: getExpirationFilterLabel("overdue") },
+  { value: "expiring_today", label: getExpirationFilterLabel("expiring_today") },
+  { value: "expiring_soon", label: "Prestes a vencer (7 dias)" },
+  { value: "valid", label: "Em dia" },
+];
 
 export type InspectionRow = {
   id: string;
@@ -59,8 +78,14 @@ export function InspecoesClient({
   canCreateInspection: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [resultFilter, setResultFilter] = useState("all");
-  const [expirationFilter, setExpirationFilter] = useState("all");
+  const [resultFilter, setResultFilter] = useState<string[]>([]);
+  const [expirationFilter, setExpirationFilter] = useState<string[]>([]);
+  const [inspectorFilter, setInspectorFilter] = useState<string[]>([]);
+  const [sortOrder, setSortOrder] = usePersistentChoice(
+    "inspecoes:ordem",
+    DEFAULT_SORT_ORDER,
+    isSortOrder,
+  );
   const {
     data: inspections,
     isOfflineFallback,
@@ -70,35 +95,94 @@ export function InspecoesClient({
     initialData,
   });
 
+  // Só a liberação vigente (mais recente) de cada andaime aparece na tela;
+  // as anteriores continuam no histórico do andaime. O agrupamento vem antes
+  // dos filtros: "Reprovado" mostra só andaimes cuja situação ATUAL é reprovada.
+  const visibleBase = useMemo(
+    () => latestInspectionPerScaffold(inspections),
+    [inspections],
+  );
+  const inspectorOptions = useMemo(
+    () =>
+      Array.from(
+        new Set(visibleBase.map((i) => i.inspector_name || "Sem inspetor")),
+      )
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .map((name) => ({ value: name, label: name })),
+    [visibleBase],
+  );
+
   const today = new Date();
-  const filtered = inspections.filter((i) => {
+  const matching = visibleBase.filter((i) => {
     const matchSearch =
       !search ||
       i.scaffold_code.toLowerCase().includes(search.toLowerCase()) ||
       i.inspector_name.toLowerCase().includes(search.toLowerCase());
-    const matchResult = resultFilter === "all" || i.result === resultFilter;
+    const matchResult = matchesSelection(resultFilter, i.result);
+    const matchInspector = matchesSelection(
+      inspectorFilter,
+      i.inspector_name || "Sem inspetor",
+    );
     const expiresAt =
       i.validity_days > 0 ? addDays(parseISO(i.date), i.validity_days) : null;
     const daysToExpire = expiresAt
       ? differenceInCalendarDays(expiresAt, today)
       : null;
+    const expirationStatus =
+      daysToExpire === null
+        ? null
+        : daysToExpire < 0
+          ? "overdue"
+          : daysToExpire === 0
+            ? "expiring_today"
+            : daysToExpire <= 7
+              ? "expiring_soon"
+              : "valid";
     const matchExpiration =
-      expirationFilter === "all" ||
-      (expirationFilter === "expiring_soon" &&
-        daysToExpire !== null &&
-        daysToExpire > 0 &&
-        daysToExpire <= 7) ||
-      (expirationFilter === "expiring_today" && daysToExpire === 0);
-    return matchSearch && matchResult && matchExpiration;
+      expirationFilter.length === 0 ||
+      (expirationStatus !== null && expirationFilter.includes(expirationStatus));
+    return matchSearch && matchResult && matchInspector && matchExpiration;
   });
-  const resultSummary =
-    resultFilter === "all"
-      ? "Todos resultados"
-      : getInspectionResultLabel(resultFilter);
-  const expirationSummary =
-    expirationFilter === "all"
-      ? "Todos vencimentos"
-      : getExpirationFilterLabel(expirationFilter);
+  const filtered = sortByDate(matching, (i) => i.date, sortOrder);
+  const resultSummary = summarizeSelection(
+    resultFilter,
+    INSPECTION_RESULT_OPTIONS,
+    "Todos resultados",
+  );
+  const expirationSummary = summarizeSelection(
+    expirationFilter,
+    EXPIRATION_OPTIONS,
+    "Todos vencimentos",
+  );
+  const activeChips: ActiveFilterChip[] = [
+    ...(search
+      ? [{ key: "search", label: `Busca: ${search}`, onRemove: () => setSearch("") }]
+      : []),
+    ...resultFilter.map((value) => ({
+      key: `result:${value}`,
+      label: getInspectionResultLabel(value),
+      onRemove: () => setResultFilter(toggleSelection(resultFilter, value)),
+    })),
+    ...expirationFilter.map((value) => ({
+      key: `expiration:${value}`,
+      label:
+        EXPIRATION_OPTIONS.find((option) => option.value === value)?.label ??
+        value,
+      onRemove: () =>
+        setExpirationFilter(toggleSelection(expirationFilter, value)),
+    })),
+    ...inspectorFilter.map((value) => ({
+      key: `inspector:${value}`,
+      label: `Inspetor: ${value}`,
+      onRemove: () => setInspectorFilter(toggleSelection(inspectorFilter, value)),
+    })),
+  ];
+  function clearAllFilters() {
+    setSearch("");
+    setResultFilter([]);
+    setExpirationFilter([]);
+    setInspectorFilter([]);
+  }
 
   return (
     <div className={surface.pageStack}>
@@ -116,7 +200,10 @@ export function InspecoesClient({
           <p
             className={`mt-0.5 ${typography.sectionDescription} text-muted-foreground`}
           >
-            {inspections.length} registros no sistema
+            {visibleBase.length}{" "}
+            {visibleBase.length === 1 ? "andaime inspecionado" : "andaimes inspecionados"}{" "}
+            · última liberação de cada um ({inspections.length} inspeções no
+            histórico)
           </p>
         </div>
         {canCreateInspection && (
@@ -137,12 +224,12 @@ export function InspecoesClient({
 
       <MobileFilterPanel
         description="Busque e refine o histórico de inspeções."
-        summary={`${filtered.length}/${inspections.length} · ${resultSummary} · ${expirationSummary}`}
+        summary={`${filtered.length}/${visibleBase.length} · ${resultSummary} · ${expirationSummary} · ${getSortOrderLabel(sortOrder)}`}
       >
         <FilterShell
           title="Filtros"
-          meta={`${filtered.length}/${inspections.length}`}
-          contentClassName="grid gap-3 md:grid-cols-[1fr_180px_180px]"
+          meta={`${filtered.length}/${visibleBase.length}`}
+          contentClassName="grid gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_190px_190px_190px_190px]"
         >
           <FilterField label="Busca">
           <div className="relative">
@@ -156,40 +243,41 @@ export function InspecoesClient({
           </div>
           </FilterField>
           <FilterField label="Resultado">
-          <Select value={resultFilter} onValueChange={setResultFilter}>
-            <SelectTrigger className={`w-full ${control.selectSm}`}>
-              <SelectValue placeholder="Resultado" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Resultados</SelectItem>
-              {INSPECTION_RESULT_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Resultado"
+              options={INSPECTION_RESULT_OPTIONS}
+              selected={resultFilter}
+              onChange={setResultFilter}
+              emptyLabel="Todos os resultados"
+            />
           </FilterField>
           <FilterField label="Vencimento">
-          <Select value={expirationFilter} onValueChange={setExpirationFilter}>
-            <SelectTrigger className={`w-full ${control.selectSm}`}>
-              <SelectValue placeholder="Vencimento" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Vencimentos</SelectItem>
-              <SelectItem value="expiring_soon">
-                Prestes a vencer (7 dias)
-              </SelectItem>
-              <SelectItem value="expiring_today">
-                {getExpirationFilterLabel("expiring_today")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Vencimento"
+              options={EXPIRATION_OPTIONS}
+              selected={expirationFilter}
+              onChange={setExpirationFilter}
+              emptyLabel="Todos os vencimentos"
+            />
+          </FilterField>
+          <FilterField label="Inspetor">
+            <MultiSelectFilter
+              label="Inspetor"
+              options={inspectorOptions}
+              selected={inspectorFilter}
+              onChange={setInspectorFilter}
+              emptyLabel="Todos os inspetores"
+            />
+          </FilterField>
+          <FilterField label="Ordem">
+            <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>
 
-      {filtered.length !== inspections.length && (
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAllFilters} />
+
+      {filtered.length !== visibleBase.length && (
         <p className={`${typography.panelSubtitle} text-muted-foreground`}>
           {filtered.length} resultado(s) filtrado(s)
         </p>

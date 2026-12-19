@@ -1,11 +1,12 @@
-const CACHE_NAME = "andcheck-offline-v10";
+const CACHE_NAME = "andcheck-offline-v11";
 const OFFLINE_URL = "/offline.html";
 const ASSET_DESTINATIONS = new Set(["script", "style", "font", "image"]);
 const STATIC_CACHE_PATHS = [
   OFFLINE_URL,
   "/favicon.ico",
   "/manifest.webmanifest",
-  "/icons/andcheck-icon.svg",
+  "/icons/andcheck-icon-192.png",
+  "/icons/andcheck-icon-512.png",
 ];
 const NAVIGATION_CACHE_PATHS = new Set([
   "/dashboard",

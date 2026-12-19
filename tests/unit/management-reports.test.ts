@@ -886,9 +886,13 @@ describe("getManagementReportData – export rows and charts", () => {
   });
 
   it("exportRows.inspections includes nested scaffold-level fields", async () => {
-    const { exportRows } = await getManagementReportData(CUSTOM_PARAMS);
+    const { exportRows, kpis } = await getManagementReportData(CUSTOM_PARAMS);
 
-    expect(exportRows.inspections).toHaveLength(6);
+    // Uma linha por andaime (liberação vigente); os KPIs seguem contando todas.
+    const tags = exportRows.inspections.map((row) => row.tagAndaime);
+    expect(new Set(tags).size).toBe(tags.length);
+    expect(exportRows.inspections.length).toBeLessThan(kpis.inspections.total);
+    expect(kpis.inspections.total).toBe(6);
     const first = exportRows.inspections[0];
     expect(first).toHaveProperty("tagAndaime");
     expect(first).toHaveProperty("inspetor");

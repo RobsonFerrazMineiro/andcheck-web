@@ -12,6 +12,8 @@ type ScaffoldRecord = {
   height: number;
   responsible: string;
   validity_date: Date | null;
+  created_at: Date;
+  inspections: Array<{ date: Date }>;
   _count: { inspections: number };
 };
 
@@ -30,6 +32,7 @@ export default async function AndaimesPage() {
     height: s.height,
     responsible: s.responsible,
     validity_date: s.validity_date ? s.validity_date.toISOString() : null,
+    last_activity_at: (s.inspections[0]?.date ?? s.created_at).toISOString(),
     _count: s._count,
   }));
   return (

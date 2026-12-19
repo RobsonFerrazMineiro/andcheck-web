@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
+import {
+  DEFAULT_SORT_ORDER,
+  getSortOrderLabel,
+  isSortOrder,
+  sortByDate,
+} from "@/lib/list-order";
 import { useOfflineSnapshotCache } from "@/lib/offline/use-offline-snapshot-cache";
 
 export type ArchiveScaffoldRow = {
@@ -115,6 +123,11 @@ export function AcervoClient({
   const [periodEnd, setPeriodEnd] = useState("");
   const [hasNcFilter, setHasNcFilter] = useState("all");
   const [hasDocsFilter, setHasDocsFilter] = useState("all");
+  const [sortOrder, setSortOrder] = usePersistentChoice(
+    "acervo:ordem",
+    DEFAULT_SORT_ORDER,
+    isSortOrder,
+  );
   const {
     data: archiveRows,
     isOfflineFallback,
@@ -146,7 +159,7 @@ export function AcervoClient({
     [archiveRows],
   );
 
-  const filtered = archiveRows.filter((row) => {
+  const matching = archiveRows.filter((row) => {
     const text = [
       row.code,
       row.tag,
@@ -177,6 +190,7 @@ export function AcervoClient({
           : row.documentsCount === 0))
     );
   });
+  const filtered = sortByDate(matching, (row) => row.dismantledAt, sortOrder);
 
   const total = archiveRows.length;
   const withNc = archiveRows.filter(
@@ -250,12 +264,12 @@ export function AcervoClient({
 
       <MobileFilterPanel
         description="Busque e refine o acervo operacional."
-        summary={`${filtered.length}/${archiveRows.length} · ${companyFilter === "all" ? "Todas empresas" : companyFilter} · ${workspaceFilter === "all" ? "Todos workspaces" : workspaceFilter}`}
+        summary={`${filtered.length}/${archiveRows.length} · ${companyFilter === "all" ? "Todas empresas" : companyFilter} · ${workspaceFilter === "all" ? "Todos workspaces" : workspaceFilter} · ${getSortOrderLabel(sortOrder)}`}
       >
         <FilterShell
           title="Filtros"
           meta={`${filtered.length}/${archiveRows.length}`}
-          contentClassName="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[1.2fr_160px_160px_140px_130px_130px_140px_160px]"
+          contentClassName="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-[1.2fr_150px_150px_130px_125px_125px_130px_150px_180px]"
         >
           <FilterField label="Busca">
           <div className="relative">
@@ -354,6 +368,9 @@ export function AcervoClient({
               <SelectItem value="no">Sem documentos</SelectItem>
             </SelectContent>
           </Select>
+          </FilterField>
+          <FilterField label="Ordem (desmontagem)">
+            <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>

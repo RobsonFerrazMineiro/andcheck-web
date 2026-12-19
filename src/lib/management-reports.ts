@@ -24,6 +24,7 @@ import {
 
 import { getCurrentUserAccess, requireAnyPermission } from "@/lib/authz";
 import { dataScopeWhere, getDataScope } from "@/lib/data-scope";
+import { latestInspectionPerScaffold } from "@/lib/list-order";
 import { prisma } from "@/lib/prisma";
 import { getEffectiveScaffoldStatus } from "@/lib/scaffold-status";
 
@@ -1336,7 +1337,9 @@ export async function getManagementReportData(
         responsavel: item.responsible,
         ultimaInspecao: formatDateBr(item.inspections[0]?.date),
       })),
-      inspections: inspections.map((item) => ({
+      // A aba lista só a liberação vigente de cada andaime; os KPIs contam todas.
+      // (a consulta já vem da mais recente para a mais antiga)
+      inspections: latestInspectionPerScaffold(inspections).map((item) => ({
         codigoInspecao: item.id,
         tagAndaime: item.scaffold_code,
         empresa: item.scaffold.tenantCompany.name,

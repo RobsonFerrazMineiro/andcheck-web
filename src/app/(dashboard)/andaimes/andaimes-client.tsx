@@ -16,6 +16,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,8 +27,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
 import { getExpirationFilterLabel } from "@/lib/filter-labels";
+import {
+  DEFAULT_SORT_ORDER,
+  getSortOrderLabel,
+  isSortOrder,
+  sortByDate,
+} from "@/lib/list-order";
 import {
   getScaffoldStatusLabel,
   SCAFFOLD_STATUS_FILTER_OPTIONS,
@@ -49,6 +57,8 @@ export type ScaffoldRow = {
   height: number;
   responsible: string;
   validity_date: string | null;
+  /** Data da última inspeção ou, se nunca inspecionado, do cadastro. */
+  last_activity_at?: string | null;
   _count: { inspections: number };
 };
 
@@ -62,6 +72,11 @@ export function AndaimesClient({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [expirationFilter, setExpirationFilter] = useState("all");
+  const [sortOrder, setSortOrder] = usePersistentChoice(
+    "andaimes:ordem",
+    DEFAULT_SORT_ORDER,
+    isSortOrder,
+  );
   const {
     data: scaffolds,
     isOfflineFallback,
@@ -72,7 +87,7 @@ export function AndaimesClient({
   });
 
   const today = new Date();
-  const filtered = scaffolds.filter((s) => {
+  const matching = scaffolds.filter((s) => {
     const matchSearch =
       !search ||
       s.code.toLowerCase().includes(search.toLowerCase()) ||
@@ -91,6 +106,7 @@ export function AndaimesClient({
       (expirationFilter === "expiring_today" && daysToExpire === 0);
     return matchSearch && matchStatus && matchExpiration;
   });
+  const filtered = sortByDate(matching, (s) => s.last_activity_at, sortOrder);
   const statusSummary =
     statusFilter === "all"
       ? "Todos status"
@@ -137,12 +153,12 @@ export function AndaimesClient({
 
       <MobileFilterPanel
         description="Busque e refine a lista de andaimes."
-        summary={`${filtered.length}/${scaffolds.length} · ${statusSummary} · ${expirationSummary}`}
+        summary={`${filtered.length}/${scaffolds.length} · ${statusSummary} · ${expirationSummary} · ${getSortOrderLabel(sortOrder)}`}
       >
         <FilterShell
           title="Filtros"
           meta={`${filtered.length}/${scaffolds.length}`}
-          contentClassName="grid gap-3 md:grid-cols-[1fr_180px_180px]"
+          contentClassName="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_190px]"
         >
           <FilterField label="Busca">
           <div className="relative">
@@ -185,6 +201,9 @@ export function AndaimesClient({
               </SelectItem>
             </SelectContent>
           </Select>
+          </FilterField>
+          <FilterField label="Ordem">
+            <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>
