@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPasswordResetEmail } from "@/lib/notifications/email-template";
+import { buildPasswordResetEmail, NO_REPLY_NOTICE } from "@/lib/notifications/email-template";
 
 describe("buildPasswordResetEmail", () => {
   it("traz o link, a validade e escapa o nome", () => {
@@ -15,6 +15,8 @@ describe("buildPasswordResetEmail", () => {
     expect(email.html).toContain("Ana &lt;script&gt;");
     expect(email.html).toContain("andcheck-logo-email.png");
     expect(email.text).toContain("60 minutos");
+    expect(email.html).toContain(NO_REPLY_NOTICE);
+    expect(email.text).toContain(NO_REPLY_NOTICE);
     expect(email.text).toContain("https://app.andcheck.com.br/redefinir-senha?token=abc&x=1");
   });
 });

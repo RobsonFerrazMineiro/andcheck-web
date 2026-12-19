@@ -97,6 +97,9 @@ const STATUS_LABELS: Record<string, string> = {
   vencido: "Vencido",
 };
 
+export const NO_REPLY_NOTICE =
+  "Por favor, não responda este e-mail: esta caixa não recebe mensagens.";
+
 export function buildNotificationEmail(
   data: NotificationEmailTemplateData,
 ): NotificationEmailRender {
@@ -186,6 +189,7 @@ export function buildNotificationEmail(
             <tr>
               <td align="center" style="padding:18px 22px;background:${BRAND_BACKGROUND};border-top:1px solid ${BRAND_BORDER};text-align:center">
                 <p style="margin:0;color:${BRAND_MUTED};font-size:12px;line-height:1.5">Esta é uma mensagem automática enviada pelo AndCheck. Você pode revisar suas preferências de notificação no seu perfil.</p>
+                <p style="margin:6px 0 0;color:${BRAND_MUTED};font-size:12px;line-height:1.5;font-weight:700">${NO_REPLY_NOTICE}</p>
                 <p style="margin:8px 0 0;color:${BRAND_MUTED};font-size:12px;line-height:1.5"><a href="${escapeHtml(preferencesUrl)}" style="color:${BRAND_PRIMARY};font-weight:700;text-decoration:none">Preferências de notificação</a> &bull; <a href="${escapeHtml(appUrl)}" style="color:${BRAND_PRIMARY};font-weight:700;text-decoration:none">Abrir AndCheck</a></p>
                 ${footerContext}
                 <p style="margin:10px 0 0;color:${BRAND_DARK};font-size:12px;font-weight:800">AndCheck Enterprise</p>
@@ -220,6 +224,7 @@ export function buildNotificationEmail(
     "AndCheck Enterprise",
     "Plataforma Corporativa para Gestão de Inspeções Industriais",
     "Esta é uma mensagem automática enviada pelo AndCheck.",
+    NO_REPLY_NOTICE,
   ]
     .filter((line) => line !== "")
     .join("\n");
@@ -457,6 +462,7 @@ export function buildNotificationDigestEmail(
             <tr>
               <td align="center" style="padding:18px 22px;background:${BRAND_BACKGROUND};border-top:1px solid ${BRAND_BORDER};text-align:center">
                 <p style="margin:0;color:${BRAND_MUTED};font-size:12px;line-height:1.5">Esta é uma mensagem automática enviada pelo AndCheck uma vez por dia.</p>
+                <p style="margin:6px 0 0;color:${BRAND_MUTED};font-size:12px;line-height:1.5;font-weight:700">${NO_REPLY_NOTICE}</p>
                 <p style="margin:8px 0 0;color:${BRAND_MUTED};font-size:12px;line-height:1.5"><a href="${escapeHtml(preferencesUrl)}" style="color:${BRAND_PRIMARY};font-weight:700;text-decoration:none">Preferências de notificação</a></p>
                 <p style="margin:8px 0 0;color:#94a3b8;font-size:11px">&copy; ${year} AndCheck</p>
               </td>
@@ -484,6 +490,8 @@ export function buildNotificationDigestEmail(
     "",
     `Ver notificações: ${actionUrl}`,
     `Preferências de notificação: ${preferencesUrl}`,
+    "",
+    NO_REPLY_NOTICE,
   ]
     .filter((line, index, lines) => line !== "" || (index > 0 && lines[index - 1] !== ""))
     .join("\n")
@@ -523,6 +531,8 @@ export function buildPasswordResetEmail(data: PasswordResetEmailData) {
     data.resetUrl,
     "",
     "Se não foi você, ignore este e-mail. Sua senha continua a mesma.",
+    "",
+    NO_REPLY_NOTICE,
   ].join("\n");
 
   const html = `<!doctype html>
@@ -554,6 +564,7 @@ export function buildPasswordResetEmail(data: PasswordResetEmailData) {
             <tr>
               <td align="center" style="padding:18px 22px;background:${BRAND_BACKGROUND};border-top:1px solid ${BRAND_BORDER};text-align:center">
                 <p style="margin:0;color:${BRAND_MUTED};font-size:12px;line-height:1.5">Esta é uma mensagem automática do AndCheck.</p>
+                <p style="margin:6px 0 0;color:${BRAND_MUTED};font-size:12px;line-height:1.5;font-weight:700">${NO_REPLY_NOTICE}</p>
                 <p style="margin:8px 0 0;color:#94a3b8;font-size:11px">&copy; ${year} AndCheck</p>
               </td>
             </tr>

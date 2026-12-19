@@ -8,6 +8,7 @@ import {
 import {
   buildNotificationDigestEmail,
   buildNotificationEmail,
+  NO_REPLY_NOTICE,
 } from "@/lib/notifications/email-template";
 
 const originalEnv = {
@@ -237,5 +238,31 @@ describe("notification digest email", () => {
       'src="https://app.andcheck.com.br/email/andcheck-logo-email.png"',
     );
   });
-});
 
+  it("avisa para não responder em todos os e-mails automáticos", () => {
+    const single = buildNotificationEmail({
+      title: "Andaime AND-001 vencido",
+      message: "O andaime AND-001 está vencido.",
+      severity: "CRITICAL",
+      notificationType: "SCAFFOLD_EXPIRED",
+      occurredAt: new Date("2026-12-19T10:00:00Z"),
+    });
+    const digest = buildNotificationDigestEmail({
+      occurredAt: new Date("2026-12-19T10:00:00Z"),
+      appBaseUrl: "https://app.andcheck.com.br",
+      items: [
+        {
+          title: "Andaime AND-001 vencido",
+          message: "O andaime AND-001 está vencido.",
+          severity: "CRITICAL",
+          entityType: "SCAFFOLD",
+          entityId: "s1",
+        },
+      ],
+    });
+    for (const email of [single, digest]) {
+      expect(email.html).toContain(NO_REPLY_NOTICE);
+      expect(email.text).toContain(NO_REPLY_NOTICE);
+    }
+  });
+});
