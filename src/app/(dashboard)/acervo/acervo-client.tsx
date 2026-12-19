@@ -16,6 +16,11 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import {
+  ActiveFilterChips,
+  MultiSelectFilter,
+  type ActiveFilterChip,
+} from "@/components/shared/multi-select-filter";
 import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -30,6 +35,11 @@ import {
 } from "@/components/ui/select";
 import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
+import {
+  matchesSelection,
+  summarizeSelection,
+  toggleSelection,
+} from "@/lib/filter-selection";
 import {
   DEFAULT_SORT_ORDER,
   getSortOrderLabel,
@@ -116,9 +126,9 @@ export function AcervoClient({
   initialData: ArchiveScaffoldRow[];
 }) {
   const [search, setSearch] = useState("");
-  const [companyFilter, setCompanyFilter] = useState("all");
-  const [workspaceFilter, setWorkspaceFilter] = useState("all");
-  const [areaFilter, setÁreaFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useState<string[]>([]);
+  const [workspaceFilter, setWorkspaceFilter] = useState<string[]>([]);
+  const [areaFilter, setAreaFilter] = useState<string[]>([]);
   const [periodStart, setPeriodStart] = useState("");
   const [periodEnd, setPeriodEnd] = useState("");
   const [hasNcFilter, setHasNcFilter] = useState("all");
@@ -175,9 +185,9 @@ export function AcervoClient({
 
     return (
       (!search || text.includes(search.toLowerCase())) &&
-      (companyFilter === "all" || row.companyName === companyFilter) &&
-      (workspaceFilter === "all" || row.workspaceName === workspaceFilter) &&
-      (areaFilter === "all" || row.area === areaFilter) &&
+      matchesSelection(companyFilter, row.companyName) &&
+      matchesSelection(workspaceFilter, row.workspaceName) &&
+      matchesSelection(areaFilter, row.area) &&
       (!periodStart || (dismantledDate && dismantledDate >= periodStart)) &&
       (!periodEnd || (dismantledDate && dismantledDate <= periodEnd)) &&
       (hasNcFilter === "all" ||
@@ -191,6 +201,56 @@ export function AcervoClient({
     );
   });
   const filtered = sortByDate(matching, (row) => row.dismantledAt, sortOrder);
+  const toOptions = (values: string[]) =>
+    values.map((value) => ({ value, label: value }));
+  const companyOptions = toOptions(companies);
+  const workspaceOptions = toOptions(workspaces);
+  const areaOptions = toOptions(areas);
+  const formatFilterDate = (value: string) =>
+    value ? format(parseISO(value), "dd/MM/yyyy") : value;
+  const activeChips: ActiveFilterChip[] = [
+    ...(search
+      ? [{ key: "search", label: `Busca: ${search}`, onRemove: () => setSearch("") }]
+      : []),
+    ...companyFilter.map((value) => ({
+      key: `company:${value}`,
+      label: `Empresa: ${value}`,
+      onRemove: () => setCompanyFilter(toggleSelection(companyFilter, value)),
+    })),
+    ...workspaceFilter.map((value) => ({
+      key: `workspace:${value}`,
+      label: `Workspace: ${value}`,
+      onRemove: () =>
+        setWorkspaceFilter(toggleSelection(workspaceFilter, value)),
+    })),
+    ...areaFilter.map((value) => ({
+      key: `area:${value}`,
+      label: `Área: ${value}`,
+      onRemove: () => setAreaFilter(toggleSelection(areaFilter, value)),
+    })),
+    ...(periodStart
+      ? [{ key: "start", label: `Desde ${formatFilterDate(periodStart)}`, onRemove: () => setPeriodStart("") }]
+      : []),
+    ...(periodEnd
+      ? [{ key: "end", label: `Até ${formatFilterDate(periodEnd)}`, onRemove: () => setPeriodEnd("") }]
+      : []),
+    ...(hasNcFilter !== "all"
+      ? [{ key: "nc", label: hasNcFilter === "yes" ? "Com NC" : "Sem NC", onRemove: () => setHasNcFilter("all") }]
+      : []),
+    ...(hasDocsFilter !== "all"
+      ? [{ key: "docs", label: hasDocsFilter === "yes" ? "Com documentos" : "Sem documentos", onRemove: () => setHasDocsFilter("all") }]
+      : []),
+  ];
+  function clearAllFilters() {
+    setSearch("");
+    setCompanyFilter([]);
+    setWorkspaceFilter([]);
+    setAreaFilter([]);
+    setPeriodStart("");
+    setPeriodEnd("");
+    setHasNcFilter("all");
+    setHasDocsFilter("all");
+  }
 
   const total = archiveRows.length;
   const withNc = archiveRows.filter(
@@ -264,7 +324,7 @@ export function AcervoClient({
 
       <MobileFilterPanel
         description="Busque e refine o acervo operacional."
-        summary={`${filtered.length}/${archiveRows.length} · ${companyFilter === "all" ? "Todas empresas" : companyFilter} · ${workspaceFilter === "all" ? "Todos workspaces" : workspaceFilter} · ${getSortOrderLabel(sortOrder)}`}
+        summary={`${filtered.length}/${archiveRows.length} · ${summarizeSelection(companyFilter, companyOptions, "Todas empresas")} · ${summarizeSelection(workspaceFilter, workspaceOptions, "Todos workspaces")} · ${getSortOrderLabel(sortOrder)}`}
       >
         <FilterShell
           title="Filtros"
@@ -283,54 +343,36 @@ export function AcervoClient({
           </div>
           </FilterField>
           <FilterField label="Empresa">
-          <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Empresa" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas empresas</SelectItem>
-              {companies.map((company) => (
-                <SelectItem key={company} value={company}>
-                  {company}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Empresa"
+              options={companyOptions}
+              selected={companyFilter}
+              onChange={setCompanyFilter}
+              emptyLabel="Todas empresas"
+            />
           </FilterField>
           <FilterField label="Workspace">
-          <Select value={workspaceFilter} onValueChange={setWorkspaceFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Workspace" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos workspaces</SelectItem>
-              {workspaces.map((workspace) => (
-                <SelectItem key={workspace} value={workspace}>
-                  {workspace}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Workspace"
+              options={workspaceOptions}
+              selected={workspaceFilter}
+              onChange={setWorkspaceFilter}
+              emptyLabel="Todos workspaces"
+            />
           </FilterField>
-            <FilterField label="Área">
-          <Select value={areaFilter} onValueChange={setÁreaFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Área" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas Áreas</SelectItem>
-              {areas.map((area) => (
-                <SelectItem key={area} value={area}>
-                  {area}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FilterField label="Área">
+            <MultiSelectFilter
+              label="Área"
+              options={areaOptions}
+              selected={areaFilter}
+              onChange={setAreaFilter}
+              emptyLabel="Todas áreas"
+            />
           </FilterField>
           <FilterField label="Início">
           <Input
             type="date"
-            aria-label="Periodo inicial"
+            aria-label="Período inicial"
             value={periodStart}
             onChange={(event) => setPeriodStart(event.target.value)}
             className={control.inputSm}
@@ -339,7 +381,7 @@ export function AcervoClient({
           <FilterField label="Fim">
           <Input
             type="date"
-            aria-label="Periodo final"
+            aria-label="Período final"
             value={periodEnd}
             onChange={(event) => setPeriodEnd(event.target.value)}
             className={control.inputSm}
@@ -374,6 +416,8 @@ export function AcervoClient({
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>
+
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAllFilters} />
 
       <div className={`min-w-0 ${surface.panel}`}>
         <div

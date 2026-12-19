@@ -26,18 +26,21 @@ import {
   type ScaffoldScope,
 } from "@/components/shared/scaffold-scope-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import {
+  ActiveFilterChips,
+  MultiSelectFilter,
+  type ActiveFilterChip,
+} from "@/components/shared/multi-select-filter";
 import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
 import { getExpirationFilterLabel } from "@/lib/filter-labels";
+import {
+  matchesSelection,
+  summarizeSelection,
+  toggleSelection,
+} from "@/lib/filter-selection";
 import { humanizeCode } from "@/lib/human-readable";
 import {
   DEFAULT_SORT_ORDER,
@@ -85,6 +88,18 @@ export type NonConformityRow = {
 
 const CLASSIFICATION_LABELS = NON_CONFORMITY_CLASSIFICATION_LABELS;
 const STATUS_LABELS = NON_CONFORMITY_STATUS_LABELS;
+const STATUS_OPTIONS = Object.entries(STATUS_LABELS).map(([value, label]) => ({
+  value,
+  label,
+}));
+const CLASSIFICATION_OPTIONS = Object.entries(CLASSIFICATION_LABELS).map(
+  ([value, label]) => ({ value, label }),
+);
+const DUE_OPTIONS = [
+  { value: "overdue", label: getExpirationFilterLabel("overdue") },
+  { value: "expiring_today", label: getExpirationFilterLabel("expiring_today") },
+  { value: "expiring_soon", label: "Prestes a vencer (7 dias)" },
+];
 
 function isOverdue(nc: NonConformityRow) {
   if (!nc.dueDate || ["CLOSED", "CANCELLED"].includes(nc.status)) return false;
@@ -101,16 +116,16 @@ export function NaoConformidadesClient({
   scaffoldScope?: ScaffoldScope | null;
 }) {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [companyFilter, setCompanyFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [companyFilter, setCompanyFilter] = useState<string[]>([]);
   const [sortOrder, setSortOrder] = usePersistentChoice(
     "nao-conformidades:ordem",
     DEFAULT_SORT_ORDER,
     isSortOrder,
   );
-  const [classificationFilter, setClassificationFilter] = useState("all");
-  const [responsibleFilter, setResponsibleFilter] = useState("all");
-  const [dueFilter, setDueFilter] = useState("all");
+  const [classificationFilter, setClassificationFilter] = useState<string[]>([]);
+  const [responsibleFilter, setResponsibleFilter] = useState<string[]>([]);
+  const [dueFilter, setDueFilter] = useState<string[]>([]);
   const {
     data: allNonConformities,
     isOfflineFallback,
@@ -181,18 +196,18 @@ export function NaoConformidadesClient({
     const dueToday = openDeadline && daysUntilDue === 0;
 
     const matchSearch = !search || text.includes(search.toLowerCase());
-    const matchStatus = statusFilter === "all" || nc.status === statusFilter;
-    const matchCompany = companyFilter === "all" || company === companyFilter;
-    const matchClassification =
-      classificationFilter === "all" ||
-      nc.classification === classificationFilter;
-    const matchResponsible =
-      responsibleFilter === "all" || responsible === responsibleFilter;
+    const matchStatus = matchesSelection(statusFilter, nc.status);
+    const matchCompany = matchesSelection(companyFilter, company);
+    const matchClassification = matchesSelection(
+      classificationFilter,
+      nc.classification,
+    );
+    const matchResponsible = matchesSelection(responsibleFilter, responsible);
     const matchDue =
-      dueFilter === "all" ||
-      (dueFilter === "overdue" && overdue) ||
-      (dueFilter === "expiring_soon" && dueSoon) ||
-      (dueFilter === "expiring_today" && dueToday);
+      dueFilter.length === 0 ||
+      (dueFilter.includes("overdue") && overdue) ||
+      (dueFilter.includes("expiring_soon") && dueSoon) ||
+      (dueFilter.includes("expiring_today") && dueToday);
 
     return (
       matchSearch &&
@@ -213,17 +228,69 @@ export function NaoConformidadesClient({
     (nc) => nc.classification === "CRITICAL",
   ).length;
   const vencidas = nonConformities.filter(isOverdue).length;
-  const statusSummary =
-    statusFilter === "all"
-      ? "Todos status"
-      : (STATUS_LABELS[statusFilter] ?? humanizeCode(statusFilter));
-  const classificationSummary =
-    classificationFilter === "all"
-      ? "Todas classes"
-      : (CLASSIFICATION_LABELS[classificationFilter] ??
-        humanizeCode(classificationFilter));
-  const dueSummary =
-    dueFilter === "all" ? "Todos prazos" : getExpirationFilterLabel(dueFilter);
+  const statusSummary = summarizeSelection(
+    statusFilter,
+    STATUS_OPTIONS,
+    "Todos status",
+  );
+  const classificationSummary = summarizeSelection(
+    classificationFilter,
+    CLASSIFICATION_OPTIONS,
+    "Todas classes",
+  );
+  const dueSummary = summarizeSelection(dueFilter, DUE_OPTIONS, "Todos prazos");
+  const companyOptions = companies.map((company) => ({
+    value: company,
+    label: company,
+  }));
+  const responsibleOptions = responsibles.map((name) => ({
+    value: name,
+    label: name,
+  }));
+  const optionLabel = (
+    options: { value: string; label: string }[],
+    value: string,
+  ) => options.find((option) => option.value === value)?.label ?? humanizeCode(value);
+  const activeChips: ActiveFilterChip[] = [
+    ...(search
+      ? [{ key: "search", label: `Busca: ${search}`, onRemove: () => setSearch("") }]
+      : []),
+    ...statusFilter.map((value) => ({
+      key: `status:${value}`,
+      label: optionLabel(STATUS_OPTIONS, value),
+      onRemove: () => setStatusFilter(toggleSelection(statusFilter, value)),
+    })),
+    ...companyFilter.map((value) => ({
+      key: `company:${value}`,
+      label: `Empresa: ${value}`,
+      onRemove: () => setCompanyFilter(toggleSelection(companyFilter, value)),
+    })),
+    ...classificationFilter.map((value) => ({
+      key: `classification:${value}`,
+      label: optionLabel(CLASSIFICATION_OPTIONS, value),
+      onRemove: () =>
+        setClassificationFilter(toggleSelection(classificationFilter, value)),
+    })),
+    ...responsibleFilter.map((value) => ({
+      key: `responsible:${value}`,
+      label: `Responsável: ${value}`,
+      onRemove: () =>
+        setResponsibleFilter(toggleSelection(responsibleFilter, value)),
+    })),
+    ...dueFilter.map((value) => ({
+      key: `due:${value}`,
+      label: optionLabel(DUE_OPTIONS, value),
+      onRemove: () => setDueFilter(toggleSelection(dueFilter, value)),
+    })),
+  ];
+  function clearAllFilters() {
+    setSearch("");
+    setStatusFilter([]);
+    setCompanyFilter([]);
+    setClassificationFilter([]);
+    setResponsibleFilter([]);
+    setDueFilter([]);
+  }
 
   return (
     <div className={surface.pageStack}>
@@ -349,92 +416,57 @@ export function NaoConformidadesClient({
           </div>
           </FilterField>
           <FilterField label="Status">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos status</SelectItem>
-              {Object.entries(STATUS_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Status"
+              options={STATUS_OPTIONS}
+              selected={statusFilter}
+              onChange={setStatusFilter}
+              emptyLabel="Todos status"
+            />
           </FilterField>
           <FilterField label="Empresa">
-          <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Empresa" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas empresas</SelectItem>
-              {companies.map((company) => (
-                <SelectItem key={company} value={company}>
-                  {company}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Empresa"
+              options={companyOptions}
+              selected={companyFilter}
+              onChange={setCompanyFilter}
+              emptyLabel="Todas empresas"
+            />
           </FilterField>
           <FilterField label="Classificação">
-          <Select
-            value={classificationFilter}
-            onValueChange={setClassificationFilter}
-          >
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Classificação" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todas classes</SelectItem>
-              {Object.entries(CLASSIFICATION_LABELS).map(([value, label]) => (
-                <SelectItem key={value} value={value}>
-                  {label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Classificação"
+              options={CLASSIFICATION_OPTIONS}
+              selected={classificationFilter}
+              onChange={setClassificationFilter}
+              emptyLabel="Todas classes"
+            />
           </FilterField>
           <FilterField label="Responsável">
-          <Select value={responsibleFilter} onValueChange={setResponsibleFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Responsável" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos responsaveis</SelectItem>
-              {responsibles.map((responsible) => (
-                <SelectItem key={responsible} value={responsible}>
-                  {responsible}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Responsável"
+              options={responsibleOptions}
+              selected={responsibleFilter}
+              onChange={setResponsibleFilter}
+              emptyLabel="Todos responsáveis"
+            />
           </FilterField>
           <FilterField label="Prazo">
-          <Select value={dueFilter} onValueChange={setDueFilter}>
-            <SelectTrigger className={control.selectSm}>
-              <SelectValue placeholder="Vencimento" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos prazos</SelectItem>
-              <SelectItem value="overdue">
-                {getExpirationFilterLabel("overdue")}
-              </SelectItem>
-              <SelectItem value="expiring_soon">
-                Prestes a vencer (7 dias)
-              </SelectItem>
-              <SelectItem value="expiring_today">
-                {getExpirationFilterLabel("expiring_today")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Prazo"
+              options={DUE_OPTIONS}
+              selected={dueFilter}
+              onChange={setDueFilter}
+              emptyLabel="Todos prazos"
+            />
           </FilterField>
           <FilterField label="Ordem (abertura)">
             <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>
+
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAllFilters} />
 
       {filtered.length !== nonConformities.length && (
         <p className={`${typography.panelSubtitle} text-muted-foreground`}>

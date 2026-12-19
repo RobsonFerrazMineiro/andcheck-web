@@ -3,10 +3,11 @@ import { scaffoldStatusTone, SEMANTIC_TONE_HEX } from "@/lib/semantic-tones";
 
 export const SCAFFOLD_STATUS_FILTER_OPTIONS = [
   "liberado",
-  "pendente",
-  "reprovado",
-  "vencido",
+  "pendente_liberacao",
   "em_montagem",
+  "reprovado",
+  "interditado",
+  "vencido",
 ].map((value) => ({ value, label: humanizeCode(value) }));
 
 export function getScaffoldStatusLabel(status: string) {

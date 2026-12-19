@@ -15,9 +15,16 @@ function single(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
 }
 
-function filterValue(value: string | string[] | undefined) {
-  const result = single(value);
-  return result === "all" ? undefined : result;
+function multiValue(value: string | string[] | undefined) {
+  const values = Array.isArray(value) ? value : value ? [value] : [];
+  return Array.from(
+    new Set(
+      values
+        .flatMap((item) => item.split(","))
+        .map((item) => item.trim())
+        .filter((item) => item && item !== "all"),
+    ),
+  ).slice(0, 30);
 }
 
 function sortOrder(value: string | string[] | undefined): "asc" | "desc" {
@@ -64,8 +71,8 @@ export default async function AuditoriaPage({ searchParams }: Props) {
   const page = Number(single(params.page) ?? "1");
   const auditFilters = {
     search: single(params.search),
-    action: filterValue(params.action),
-    entityType: filterValue(params.entityType),
+    action: multiValue(params.action),
+    entityType: multiValue(params.entityType),
     user: single(params.user),
     company: single(params.company),
     workspace: single(params.workspace),
@@ -103,8 +110,8 @@ export default async function AuditoriaPage({ searchParams }: Props) {
         pageSize={result.pageSize}
         filters={{
           search: single(params.search) ?? "",
-          action: filterValue(params.action) ?? "",
-          entityType: filterValue(params.entityType) ?? "",
+          action: multiValue(params.action),
+          entityType: multiValue(params.entityType),
           user: single(params.user) ?? "",
           company: single(params.company) ?? "",
           workspace: single(params.workspace) ?? "",

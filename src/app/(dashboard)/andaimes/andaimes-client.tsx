@@ -10,26 +10,29 @@ import {
   Search,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
+import {
+  ActiveFilterChips,
+  MultiSelectFilter,
+  type ActiveFilterChip,
+} from "@/components/shared/multi-select-filter";
 import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { usePersistentChoice } from "@/hooks/use-persistent-choice";
 import { control, surface, typography } from "@/lib/design-system";
 import { getExpirationFilterLabel } from "@/lib/filter-labels";
+import {
+  matchesSelection,
+  summarizeSelection,
+  toggleSelection,
+} from "@/lib/filter-selection";
 import {
   DEFAULT_SORT_ORDER,
   getSortOrderLabel,
@@ -46,6 +49,13 @@ import {
   scaffoldStatusTone,
   SEMANTIC_TONE_CLASSES,
 } from "@/lib/semantic-tones";
+
+const EXPIRATION_OPTIONS = [
+  { value: "overdue", label: "Validade vencida" },
+  { value: "expiring_today", label: getExpirationFilterLabel("expiring_today") },
+  { value: "expiring_soon", label: "Prestes a vencer (7 dias)" },
+  { value: "valid", label: "Em dia" },
+];
 
 export type ScaffoldRow = {
   id: string;
@@ -70,8 +80,9 @@ export function AndaimesClient({
   canCreateScaffold: boolean;
 }) {
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [expirationFilter, setExpirationFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<string[]>([]);
+  const [expirationFilter, setExpirationFilter] = useState<string[]>([]);
+  const [areaFilter, setAreaFilter] = useState<string[]>([]);
   const [sortOrder, setSortOrder] = usePersistentChoice(
     "andaimes:ordem",
     DEFAULT_SORT_ORDER,
@@ -86,6 +97,14 @@ export function AndaimesClient({
     initialData,
   });
 
+  const areaOptions = useMemo(
+    () =>
+      Array.from(new Set(scaffolds.map((s) => s.area || "Sem área")))
+        .sort((a, b) => a.localeCompare(b, "pt-BR"))
+        .map((area) => ({ value: area, label: area })),
+    [scaffolds],
+  );
+
   const today = new Date();
   const matching = scaffolds.filter((s) => {
     const matchSearch =
@@ -93,28 +112,66 @@ export function AndaimesClient({
       s.code.toLowerCase().includes(search.toLowerCase()) ||
       s.location.toLowerCase().includes(search.toLowerCase()) ||
       s.area.toLowerCase().includes(search.toLowerCase());
-    const matchStatus = statusFilter === "all" || s.status === statusFilter;
+    const matchStatus = matchesSelection(statusFilter, s.status);
+    const matchArea = matchesSelection(areaFilter, s.area || "Sem área");
     const daysToExpire = s.validity_date
       ? differenceInCalendarDays(parseISO(s.validity_date), today)
       : null;
+    const expirationStatus =
+      daysToExpire === null
+        ? null
+        : daysToExpire < 0
+          ? "overdue"
+          : daysToExpire === 0
+            ? "expiring_today"
+            : daysToExpire <= 7
+              ? "expiring_soon"
+              : "valid";
     const matchExpiration =
-      expirationFilter === "all" ||
-      (expirationFilter === "expiring_soon" &&
-        daysToExpire !== null &&
-        daysToExpire > 0 &&
-        daysToExpire <= 7) ||
-      (expirationFilter === "expiring_today" && daysToExpire === 0);
-    return matchSearch && matchStatus && matchExpiration;
+      expirationFilter.length === 0 ||
+      (expirationStatus !== null && expirationFilter.includes(expirationStatus));
+    return matchSearch && matchStatus && matchArea && matchExpiration;
   });
   const filtered = sortByDate(matching, (s) => s.last_activity_at, sortOrder);
-  const statusSummary =
-    statusFilter === "all"
-      ? "Todos status"
-      : getScaffoldStatusLabel(statusFilter);
-  const expirationSummary =
-    expirationFilter === "all"
-      ? "Todos vencimentos"
-      : getExpirationFilterLabel(expirationFilter);
+  const statusSummary = summarizeSelection(
+    statusFilter,
+    SCAFFOLD_STATUS_FILTER_OPTIONS,
+    "Todos status",
+  );
+  const expirationSummary = summarizeSelection(
+    expirationFilter,
+    EXPIRATION_OPTIONS,
+    "Todos vencimentos",
+  );
+  const activeChips: ActiveFilterChip[] = [
+    ...(search
+      ? [{ key: "search", label: `Busca: ${search}`, onRemove: () => setSearch("") }]
+      : []),
+    ...statusFilter.map((value) => ({
+      key: `status:${value}`,
+      label: getScaffoldStatusLabel(value),
+      onRemove: () => setStatusFilter(toggleSelection(statusFilter, value)),
+    })),
+    ...expirationFilter.map((value) => ({
+      key: `expiration:${value}`,
+      label:
+        EXPIRATION_OPTIONS.find((option) => option.value === value)?.label ??
+        value,
+      onRemove: () =>
+        setExpirationFilter(toggleSelection(expirationFilter, value)),
+    })),
+    ...areaFilter.map((value) => ({
+      key: `area:${value}`,
+      label: `Área: ${value}`,
+      onRemove: () => setAreaFilter(toggleSelection(areaFilter, value)),
+    })),
+  ];
+  function clearAllFilters() {
+    setSearch("");
+    setStatusFilter([]);
+    setExpirationFilter([]);
+    setAreaFilter([]);
+  }
 
   return (
     <div className={surface.pageStack}>
@@ -158,7 +215,7 @@ export function AndaimesClient({
         <FilterShell
           title="Filtros"
           meta={`${filtered.length}/${scaffolds.length}`}
-          contentClassName="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_180px_180px_190px]"
+          contentClassName="grid gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-[minmax(0,1fr)_180px_180px_180px_190px]"
         >
           <FilterField label="Busca">
           <div className="relative">
@@ -172,41 +229,39 @@ export function AndaimesClient({
           </div>
           </FilterField>
           <FilterField label="Status">
-          <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className={`w-full ${control.selectSm}`}>
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Status</SelectItem>
-              {SCAFFOLD_STATUS_FILTER_OPTIONS.map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Status"
+              options={SCAFFOLD_STATUS_FILTER_OPTIONS}
+              selected={statusFilter}
+              onChange={setStatusFilter}
+              emptyLabel="Todos os status"
+            />
           </FilterField>
           <FilterField label="Vencimento">
-          <Select value={expirationFilter} onValueChange={setExpirationFilter}>
-            <SelectTrigger className={`w-full ${control.selectSm}`}>
-              <SelectValue placeholder="Vencimento" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todos os Vencimentos</SelectItem>
-              <SelectItem value="expiring_soon">
-                Prestes a vencer (7 dias)
-              </SelectItem>
-              <SelectItem value="expiring_today">
-                {getExpirationFilterLabel("expiring_today")}
-              </SelectItem>
-            </SelectContent>
-          </Select>
+            <MultiSelectFilter
+              label="Vencimento"
+              options={EXPIRATION_OPTIONS}
+              selected={expirationFilter}
+              onChange={setExpirationFilter}
+              emptyLabel="Todos os vencimentos"
+            />
+          </FilterField>
+          <FilterField label="Área">
+            <MultiSelectFilter
+              label="Área"
+              options={areaOptions}
+              selected={areaFilter}
+              onChange={setAreaFilter}
+              emptyLabel="Todas as áreas"
+            />
           </FilterField>
           <FilterField label="Ordem">
             <SortOrderSelect value={sortOrder} onChange={setSortOrder} />
           </FilterField>
         </FilterShell>
       </MobileFilterPanel>
+
+      <ActiveFilterChips chips={activeChips} onClearAll={clearAllFilters} />
 
       {filtered.length !== scaffolds.length && (
         <p className={`${typography.panelSubtitle} text-muted-foreground`}>

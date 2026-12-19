@@ -236,6 +236,15 @@ export async function logScaffoldStatusConsultation(scaffold: {
   }
 }
 
+/** Aceita um valor ou uma lista e mantém só os que existem no enum. */
+function toEnumList<T extends string>(
+  value: string | string[] | undefined,
+  allowed: readonly T[],
+): T[] {
+  const values = Array.isArray(value) ? value : value ? [value] : [];
+  return values.filter((item): item is T => allowed.includes(item as T));
+}
+
 export async function getAuditLogs({
   search,
   action,
@@ -252,8 +261,8 @@ export async function getAuditLogs({
   pageSize = 25,
 }: {
   search?: string;
-  action?: string;
-  entityType?: string;
+  action?: string | string[];
+  entityType?: string | string[];
   user?: string;
   company?: string;
   workspace?: string;
@@ -271,8 +280,10 @@ export async function getAuditLogs({
   const where: Prisma.AuditLogWhereInput = dataScopeWhere(scope);
   const andConditions: Prisma.AuditLogWhereInput[] = [];
 
-  if (action) where.action = action as AuditAction;
-  if (entityType) where.entityType = entityType as AuditEntityType;
+  const actions = toEnumList(action, Object.values(AuditAction));
+  const entityTypes = toEnumList(entityType, Object.values(AuditEntityType));
+  if (actions.length > 0) where.action = { in: actions };
+  if (entityTypes.length > 0) where.entityType = { in: entityTypes };
   if (user) where.userName = { contains: user, mode: "insensitive" };
   if (company) {
     where.tenantCompany = {
@@ -323,7 +334,7 @@ export async function getAuditLogs({
       ],
     });
   }
-  if (!action && entityType !== "NOTIFICATION") {
+  if (actions.length === 0 && !entityTypes.includes(AuditEntityType.NOTIFICATION)) {
     andConditions.push({
       action: { not: AuditAction.NOTIFICATION_CREATED },
     });

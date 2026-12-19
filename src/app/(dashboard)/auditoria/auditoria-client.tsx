@@ -10,9 +10,10 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
+import { MultiSelectFilter } from "@/components/shared/multi-select-filter";
 import type { HistoryEvent, HistoryEventDetail, HistoryEventType } from "@/components/shared/audit-timeline";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,8 +52,8 @@ export type AuditRow = {
 
 type Filters = {
   search: string;
-  action: string;
-  entityType: string;
+  action: string[];
+  entityType: string[];
   user: string;
   company: string;
   workspace: string;
@@ -110,6 +111,8 @@ const ENTITY_ARTICLES: Record<string, string> = {
 };
 
 const ACTION_FILTERS = [
+  ["LOGIN", "Login (e tentativas)"],
+  ["LOGOUT", "Logout"],
   ["CREATE", "Criação"],
   ["UPDATE", "Atualização"],
   ["STATUS_CHANGE", "Alteração de status"],
@@ -126,10 +129,17 @@ const ACTION_FILTERS = [
   ["NOTIFICATION_EMAIL_RESENT", "Reenvio de e-mail"],
 ] as const;
 
+const ACTION_OPTIONS = ACTION_FILTERS.map(([value, label]) => ({ value, label }));
+const ENTITY_OPTIONS = AUDIT_GROUPS.filter((group) => group.value !== "all");
+
 function buildHref(filters: Filters, page: number) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
-    if (value) params.set(key, value);
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(key, item);
+    } else if (value) {
+      params.set(key, value);
+    }
   }
   if (page > 1) params.set("page", String(page));
   const query = params.toString();
@@ -851,34 +861,23 @@ export function AuditoriaClient({
           />
           </div>
           </FilterField>
-        <FilterField label="Ação" className="sm:w-[150px]">
-        <Select name="action" defaultValue={filters.action || "all"}>
-          <SelectTrigger className={`w-full sm:w-[150px] ${control.selectSm}`}>
-            <SelectValue placeholder="Ação" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Todas ações</SelectItem>
-            {ACTION_FILTERS.map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterField label="Ação" className="sm:w-[170px]">
+          <AuditMultiFilter
+            name="action"
+            label="Ação"
+            options={ACTION_OPTIONS}
+            initial={filters.action}
+            emptyLabel="Todas ações"
+          />
         </FilterField>
-        <FilterField label="Entidade" className="sm:w-[108px]">
-        <Select name="entityType" defaultValue={filters.entityType || "all"}>
-          <SelectTrigger className={`w-full sm:w-[108px] ${control.selectSm}`}>
-            <SelectValue placeholder="Entidade" />
-          </SelectTrigger>
-          <SelectContent>
-            {AUDIT_GROUPS.map((entity) => (
-              <SelectItem key={entity.value} value={entity.value}>
-                {entity.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <FilterField label="Entidade" className="sm:w-[150px]">
+          <AuditMultiFilter
+            name="entityType"
+            label="Entidade"
+            options={ENTITY_OPTIONS}
+            initial={filters.entityType}
+            emptyLabel="Todas entidades"
+          />
         </FilterField>
         <FilterField label="Usuário" className="sm:w-[150px]">
         <Input
@@ -1073,5 +1072,39 @@ export function AuditoriaClient({
       </div>
 
     </div>
+  );
+}
+
+/**
+ * Filtro de múltipla escolha dentro do formulário GET da Auditoria: cada valor
+ * marcado vira um campo oculto com o mesmo nome (?action=A&action=B).
+ */
+function AuditMultiFilter({
+  name,
+  label,
+  options,
+  initial,
+  emptyLabel,
+}: {
+  name: string;
+  label: string;
+  options: { value: string; label: string }[];
+  initial: string[];
+  emptyLabel: string;
+}) {
+  const [selected, setSelected] = useState<string[]>(initial);
+  return (
+    <>
+      <MultiSelectFilter
+        label={label}
+        options={options}
+        selected={selected}
+        onChange={setSelected}
+        emptyLabel={emptyLabel}
+      />
+      {selected.map((value) => (
+        <input key={value} type="hidden" name={name} value={value} />
+      ))}
+    </>
   );
 }
