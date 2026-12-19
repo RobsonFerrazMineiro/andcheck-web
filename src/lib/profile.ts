@@ -24,14 +24,12 @@ export function readPassword(value: FormDataEntryValue | null) {
   return typeof value === "string" ? value : "";
 }
 
-export function validatePasswordChange(
-  input: PasswordChangeInput,
-): PasswordValidationError | null {
-  const { currentPassword, newPassword, confirmPassword } = input;
-
-  if (!currentPassword) {
-    return { field: "currentPassword", message: "Informe a senha atual." };
-  }
+/** Regras da senha nova (troca no perfil e link de redefinição). */
+export function validateNewPassword(input: {
+  newPassword: string;
+  confirmPassword: string;
+}): PasswordValidationError | null {
+  const { newPassword, confirmPassword } = input;
   if (!newPassword) {
     return { field: "newPassword", message: "Informe a nova senha." };
   }
@@ -62,7 +60,18 @@ export function validatePasswordChange(
       message: "A confirmação não confere com a nova senha.",
     };
   }
-  if (newPassword === currentPassword) {
+  return null;
+}
+
+export function validatePasswordChange(
+  input: PasswordChangeInput,
+): PasswordValidationError | null {
+  if (!input.currentPassword) {
+    return { field: "currentPassword", message: "Informe a senha atual." };
+  }
+  const newPasswordError = validateNewPassword(input);
+  if (newPasswordError) return newPasswordError;
+  if (input.newPassword === input.currentPassword) {
     return {
       field: "newPassword",
       message: "A nova senha deve ser diferente da atual.",

@@ -23,6 +23,16 @@ export default auth((req) => {
     return new NextResponse(null, { status: 403 });
   }
 
+  // Pedido de link de senha: limite por IP além do limite por conta.
+  if (pathname.startsWith("/esqueci-senha") && req.method === "POST") {
+    const limit = checkRequestRateLimit(req, {
+      key: "password-reset-request",
+      limit: 10,
+      windowMs: 15 * 60 * 1_000,
+    });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  }
+
   if (pathname.startsWith("/qr")) {
     const limit = checkRequestRateLimit(req, {
       key: "qr-public",
@@ -35,6 +45,8 @@ export default auth((req) => {
   const publicPaths = [
     "/login",
     "/logout",
+    "/esqueci-senha",
+    "/redefinir-senha",
     "/api/auth",
     "/api/connectivity",
     // Protegida pelo segredo do cron, não pela sessão.

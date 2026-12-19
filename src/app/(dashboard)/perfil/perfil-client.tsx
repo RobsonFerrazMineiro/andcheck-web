@@ -15,6 +15,7 @@ import {
   MapPin,
   MonitorSmartphone,
   ShieldCheck,
+  TriangleAlert,
   User,
   Users,
 } from "lucide-react";
@@ -71,8 +72,10 @@ function normalizeSnapshot(
 
 export function PerfilClient({
   initialProfile,
+  mustChangePassword = false,
 }: {
   initialProfile: ProfileSnapshot;
+  mustChangePassword?: boolean;
 }) {
   const initialProfiles = useMemo(() => [initialProfile], [initialProfile]);
   const {
@@ -106,7 +109,23 @@ export function PerfilClient({
         </div>
       </div>
 
-      <ProfileTabs />
+      {mustChangePassword ? (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-amber-900"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+          <div>
+            <p className="text-sm font-semibold">Crie uma senha nova para continuar</p>
+            <p className="mt-0.5 text-sm">
+              Você entrou com uma senha temporária. Troque-a abaixo para liberar
+              o restante do AndCheck.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <ProfileTabs />
+      )}
 
       <OfflineDataNotice
         active={isOfflineFallback}

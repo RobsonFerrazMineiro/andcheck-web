@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { roleHasPermission, type PermissionCode } from "@/lib/rbac";
+import { isSessionRevoked } from "@/lib/password-security";
 import { assertSameOriginRequest } from "@/lib/request-security";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -25,6 +26,7 @@ export type CurrentUserAccess = {
   roleCodes: string[];
   companyId: string;
   workspaceId: string;
+  mustChangePassword: boolean;
 };
 
 type CurrentUserAccessState =
@@ -64,6 +66,17 @@ const getCurrentUserAccessState = cache(async (): Promise<CurrentUserAccessState
     return { status: "inactive" as const, access: null };
   }
 
+  // Senha trocada em outro lugar: esta sessão é anterior e deixa de valer.
+  // "inactive" leva a /logout, que apaga o cookie antes de voltar ao login.
+  if (
+    isSessionRevoked(
+      (session ?? {}) as { loginAt?: number; sessionKey?: string },
+      user,
+    )
+  ) {
+    return { status: "inactive" as const, access: null };
+  }
+
   const roleCodes: string[] =
     user.roles.length > 0
       ? user.roles.map(
@@ -79,6 +92,7 @@ const getCurrentUserAccessState = cache(async (): Promise<CurrentUserAccessState
       roleCodes,
       companyId: user.companyId,
       workspaceId: user.workspaceId,
+      mustChangePassword: user.must_change_password,
     },
   };
 });

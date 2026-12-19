@@ -1,6 +1,10 @@
 import { DEFAULT_COMPANY_ID, DEFAULT_WORKSPACE_ID } from "@/lib/multi-company";
 import { resolveAuditRequestContext } from "@/lib/audit-context";
 import { isLoginLocked, recordFailedLogin } from "@/lib/login-attempts";
+import {
+  createSessionKey,
+  LEGACY_TEMPORARY_PASSWORD,
+} from "@/lib/password-security";
 import { prisma } from "@/lib/prisma";
 import { AuditAction, AuditEntityType } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -50,6 +54,19 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
 
+        // A senha fixa antiga é pública: quem ainda entra com ela é levado a
+        // criar uma senha nova antes de usar o sistema.
+        if (password === LEGACY_TEMPORARY_PASSWORD && !user.must_change_password) {
+          await prisma.user
+            .update({
+              where: { id: user.id },
+              data: { must_change_password: true },
+            })
+            .catch((error: unknown) => {
+              console.error("Falha ao marcar troca de senha obrigatória:", error);
+            });
+        }
+
         return {
           id: user.id,
           name: user.name,
@@ -64,6 +81,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
+        // Hora e identificador do login: sessões anteriores à última troca de
+        // senha caem (ver isSessionRevoked em src/lib/password-security.ts).
+        token.loginAt = Date.now();
+        token.sessionKey = createSessionKey();
         token.id = user.id;
         token.role = (user as { role?: string }).role;
         token.companyId = (user as { companyId?: string }).companyId;
@@ -75,6 +96,10 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (token) {
         session.user.id = token.id as string;
         (session.user as { role?: string }).role = token.role as string;
+        (session as { loginAt?: number }).loginAt =
+          typeof token.loginAt === "number" ? token.loginAt : undefined;
+        (session as { sessionKey?: string }).sessionKey =
+          typeof token.sessionKey === "string" ? token.sessionKey : undefined;
       }
       return session;
     },

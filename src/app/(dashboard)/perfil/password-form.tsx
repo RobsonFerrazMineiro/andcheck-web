@@ -9,6 +9,7 @@ import {
   type FormEvent,
 } from "react";
 import { Eye, EyeOff, KeyRound, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ const RULE_ID = "password-rule";
 
 export function PasswordForm() {
   const formRef = useRef<HTMLFormElement>(null);
+  const router = useRouter();
   const [state, formAction, pending] = useActionState(
     changeMyPassword,
     INITIAL_STATE,
@@ -44,6 +46,8 @@ export function PasswordForm() {
     if (state.status === "success") {
       toast.success(state.message);
       formRef.current?.reset();
+      // Atualiza dados e libera o app se a senha era temporária.
+      router.refresh();
     }
     if (state.status === "error") {
       if (state.field) {
@@ -52,7 +56,7 @@ export function PasswordForm() {
           ?.focus();
       }
     }
-  }, [state]);
+  }, [state, router]);
 
   // Envio manual: com action={...} o React limpa os campos mesmo quando a
   // troca falha, e a pessoa teria de digitar tudo de novo.
@@ -123,7 +127,7 @@ export function PasswordForm() {
   );
 }
 
-function PasswordInput({
+export function PasswordInput({
   id,
   label,
   autoComplete,

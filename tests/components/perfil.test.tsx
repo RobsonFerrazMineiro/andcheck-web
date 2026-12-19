@@ -12,7 +12,10 @@ vi.mock("@/lib/actions/profile-actions", () => ({
 vi.mock("@/lib/offline/use-offline-snapshot-cache", () => ({
   useOfflineSnapshotCache: mocks.cache,
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/perfil" }));
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/perfil",
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { PerfilClient, type ProfileSnapshot } from "@/app/(dashboard)/perfil/perfil-client";

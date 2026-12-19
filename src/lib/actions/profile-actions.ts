@@ -1,9 +1,11 @@
 "use server";
 
 import bcrypt from "bcryptjs";
-import { revalidatePath } from "next/cache";
 
+import { auth } from "@/auth";
 import { AuditAction, AuditEntityType, createAuditLog } from "@/lib/audit";
+import { resolveAuditRequestContext } from "@/lib/audit-context";
+import { isLoginLocked, recordFailedLogin } from "@/lib/login-attempts";
 import { getCurrentUserAccess } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
 import {
@@ -68,6 +70,7 @@ export async function getMyProfile() {
     department: user.department,
     position: user.position,
     isActive: user.is_active,
+    mustChangePassword: user.must_change_password,
     createdAt: user.created_at,
     recentAccesses: recentLogins,
   };
@@ -119,11 +122,23 @@ export async function changeMyPassword(
     return { status: "error", message: "Usuário não encontrado ou inativo." };
   }
 
+  // Senha atual errada conta como tentativa de login errada: sem isso, quem
+  // pegasse uma sessão aberta poderia testar senhas aqui sem limite.
+  if (await isLoginLocked(user.id)) {
+    return {
+      status: "error",
+      field: "currentPassword",
+      message: "Muitas tentativas com a senha errada. Aguarde 15 minutos.",
+    };
+  }
+
   const currentPasswordMatches = await bcrypt.compare(
     currentPassword,
     user.password_hash,
   );
   if (!currentPasswordMatches) {
+    const requestContext = await resolveAuditRequestContext().catch(() => null);
+    await recordFailedLogin(user, requestContext ?? {});
     return {
       status: "error",
       field: "currentPassword",
@@ -144,10 +159,28 @@ export async function changeMyPassword(
   }
 
   const passwordHash = await bcrypt.hash(newPassword, 12);
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { password_hash: passwordHash },
-  });
+  const changedAt = new Date();
+  // Esta sessão continua valendo; as dos outros aparelhos caem.
+  const session = await auth();
+  const sessionKey =
+    (session as { sessionKey?: string } | null)?.sessionKey ?? null;
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: user.id },
+      data: {
+        password_hash: passwordHash,
+        must_change_password: false,
+        // Derruba as sessões abertas em outros aparelhos.
+        password_changed_at: changedAt,
+        password_changed_session: sessionKey,
+      },
+    }),
+    prisma.passwordResetToken.updateMany({
+      where: { userId: user.id, used_at: null },
+      data: { used_at: changedAt },
+    }),
+  ]);
+
 
   await createAuditLog({
     entityType: AuditEntityType.USER,
@@ -155,12 +188,10 @@ export async function changeMyPassword(
     entityLabel: user.name,
     action: AuditAction.USER_PASSWORD_CHANGED,
     description: `Usuário ${user.name} alterou a própria senha`,
-    newValue: { email: user.email },
+    newValue: { email: user.email, otherSessionsEnded: true },
     companyId: user.companyId,
     workspaceId: user.workspaceId,
   });
-
-  revalidatePath("/perfil");
 
   return { status: "success", message: "Senha alterada com sucesso." };
 }

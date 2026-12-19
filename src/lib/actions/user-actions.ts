@@ -10,6 +10,7 @@ import {
   requirePermission,
 } from "@/lib/authz";
 import { AuditAction, AuditEntityType, createAuditLog } from "@/lib/audit";
+import { generateTemporaryPassword } from "@/lib/password-security";
 import { prisma } from "@/lib/prisma";
 import {
   COMPANY_SCOPED_ROLE_CODES,
@@ -24,7 +25,6 @@ import {
   requiredText,
 } from "@/lib/input-validation";
 
-const TEMPORARY_PASSWORD = "andcheck@2025";
 
 function userCanSelectAnyCompany(roleCodes: string[]) {
   return roleCodes.includes("SUPER_ADMIN");
@@ -159,8 +159,11 @@ export async function createUser(formData: FormData) {
   const roleId = requiredId(formData.get("role_id"), "Perfil");
   const isActive = parseUserStatus(formData.get("status"));
 
+  // Cada usuário novo recebe uma senha aleatória, mostrada uma única vez a
+  // quem cadastrou, e precisa trocá-la no primeiro acesso.
+  const temporaryPassword = generateTemporaryPassword();
   const [passwordHash, role, selectedCompany] = await Promise.all([
-    bcrypt.hash(TEMPORARY_PASSWORD, 12),
+    bcrypt.hash(temporaryPassword, 12),
     prisma.role.findUnique({ where: { id: roleId } }),
     resolveUserCompanyForWrite({ companyId, access }),
   ]);
@@ -197,6 +200,7 @@ export async function createUser(formData: FormData) {
       name,
       email,
       password_hash: passwordHash,
+      must_change_password: true,
       role: legacyRole,
       company: selectedCompany.name,
       ...creationContext,
@@ -232,6 +236,79 @@ export async function createUser(formData: FormData) {
   });
 
   revalidatePath("/usuarios");
+  return { temporaryPassword };
+}
+
+/**
+ * Gera uma senha temporária nova para outra pessoa (quando ela esquece e não
+ * recebe o e-mail). As sessões abertas dela caem na hora.
+ */
+export async function resetUserPassword(userId: string) {
+  await requirePermission("users.update");
+  const currentAccess = await getCurrentUserAccess();
+  if (!currentAccess) {
+    throw new Error("Usuário não autenticado.");
+  }
+  const parsedUserId = requiredId(userId, "Usuário");
+  if (parsedUserId === currentAccess.userId) {
+    throw new Error("Para trocar a sua própria senha, use Meu Perfil.");
+  }
+
+  const targetUser = await prisma.user.findUnique({
+    where: { id: parsedUserId },
+    include: { roles: { include: { role: true } } },
+  });
+  if (!targetUser) {
+    throw new Error("Usuário selecionado não existe.");
+  }
+  if (
+    !canManageTargetUserByCompany({
+      actorRoleCodes: currentAccess.roleCodes,
+      actorCompanyId: currentAccess.companyId,
+      targetCompanyId: targetUser.companyId,
+    })
+  ) {
+    throw new Error("Usuário fora do escopo permitido para esta empresa.");
+  }
+  const targetIsSuperAdmin = targetUser.roles.some(
+    (userRole) => userRole.role.code === "SUPER_ADMIN",
+  );
+  if (targetIsSuperAdmin && !(await canCurrentUser("permissions.manage"))) {
+    throw new Error("Você não tem permissão para alterar Super Admin.");
+  }
+
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+  const changedAt = new Date();
+  await prisma.$transaction([
+    prisma.user.update({
+      where: { id: targetUser.id },
+      data: {
+        password_hash: passwordHash,
+        must_change_password: true,
+        password_changed_at: changedAt,
+        password_changed_session: null,
+      },
+    }),
+    prisma.passwordResetToken.updateMany({
+      where: { userId: targetUser.id, used_at: null },
+      data: { used_at: changedAt },
+    }),
+  ]);
+
+  await createAuditLog({
+    entityType: AuditEntityType.USER,
+    entityId: targetUser.id,
+    entityLabel: targetUser.name,
+    action: AuditAction.USER_PASSWORD_CHANGED,
+    description: `Senha temporária gerada para ${targetUser.name}`,
+    newValue: { email: targetUser.email, temporaryPassword: true },
+    companyId: targetUser.companyId,
+    workspaceId: targetUser.workspaceId,
+  });
+
+  revalidatePath("/usuarios");
+  return { temporaryPassword };
 }
 
 export async function updateUser(formData: FormData) {

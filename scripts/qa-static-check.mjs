@@ -65,7 +65,9 @@ function checkServerActionAuth(file, source) {
   const isPublicOrReadOnly =
     file.includes("notification-actions.ts") ||
     file.includes("profile-actions.ts") ||
-    file.includes("audit-actions.ts");
+    file.includes("audit-actions.ts") ||
+    // Esqueci minha senha: público por natureza; protegido por token e limites.
+    file.includes("password-reset-actions.ts");
   const hasAuthGuard =
     source.includes("requirePermission(") ||
     source.includes("requireAnyPermission(") ||

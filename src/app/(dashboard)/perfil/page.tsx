@@ -26,5 +26,10 @@ export default async function PerfilPage() {
     })),
   };
 
-  return <PerfilClient initialProfile={snapshot} />;
+  return (
+    <PerfilClient
+      initialProfile={snapshot}
+      mustChangePassword={profile.mustChangePassword}
+    />
+  );
 }

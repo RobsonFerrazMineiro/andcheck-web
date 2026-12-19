@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { AuthenticatedCompanyBrand } from "@/components/layout/authenticated-company-brand";
 import { MobileHeader } from "@/components/layout/mobile-header";
+import { PasswordChangeGuard } from "@/components/layout/password-change-guard";
 import { Sidebar } from "@/components/layout/sidebar";
 import { UserMenu } from "@/components/layout/user-menu";
 import { DesktopContextSwitcher } from "@/components/layout/context-switcher";
@@ -141,6 +142,7 @@ export default async function DashboardLayout({
   return (
     <OfflineProvider>
       <ServiceWorkerRegister />
+      {access?.mustChangePassword ? <PasswordChangeGuard /> : null}
       <div className="flex min-h-screen min-w-0 overflow-x-hidden bg-background">
       <Sidebar
         canManageUsers={canManageUsers}

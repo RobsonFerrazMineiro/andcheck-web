@@ -501,3 +501,68 @@ function joinPortuguese(parts: string[]) {
   if (parts.length <= 1) return parts[0] ?? "";
   return `${parts.slice(0, -1).join(", ")} e ${parts[parts.length - 1]}`;
 }
+
+export type PasswordResetEmailData = {
+  recipientName: string;
+  resetUrl: string;
+  expiresInMinutes: number;
+  appBaseUrl?: string | null;
+  occurredAt?: Date;
+};
+
+/** E-mail do "Esqueci minha senha", no mesmo visual dos outros e-mails. */
+export function buildPasswordResetEmail(data: PasswordResetEmailData) {
+  const appBaseUrl = resolveAppBaseUrl(data.appBaseUrl);
+  const year = (data.occurredAt ?? new Date()).getFullYear();
+  const subject = "Redefinir sua senha do AndCheck";
+  const text = [
+    `Olá, ${data.recipientName}.`,
+    "",
+    "Recebemos um pedido para redefinir a sua senha do AndCheck.",
+    `Para criar uma senha nova, abra este link (vale por ${data.expiresInMinutes} minutos e só pode ser usado uma vez):`,
+    data.resetUrl,
+    "",
+    "Se não foi você, ignore este e-mail. Sua senha continua a mesma.",
+  ].join("\n");
+
+  const html = `<!doctype html>
+<html lang="pt-BR">
+  <body style="margin:0;background:${BRAND_BACKGROUND};font-family:Arial,Helvetica,sans-serif;color:${BRAND_DARK};-webkit-text-size-adjust:100%;text-size-adjust:100%">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;background:${BRAND_BACKGROUND};padding:24px 12px">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;border-collapse:collapse;background:#ffffff;border:1px solid ${BRAND_BORDER}">
+            <tr>
+              ${emailHeader(appBaseUrl, "Segurança da conta")}
+            </tr>
+            <tr>
+              <td style="padding:24px 22px 8px">
+                <p style="margin:0 0 12px;color:#334155;font-size:14px;line-height:1.5">Olá, <strong style="color:${BRAND_DARK};font-weight:800">${escapeHtml(data.recipientName)}</strong>.</p>
+                <p style="margin:0;color:#334155;font-size:15px;line-height:1.55">Recebemos um pedido para redefinir a sua senha do AndCheck. Clique no botão para criar uma senha nova.</p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 22px 8px">
+                <a href="${escapeHtml(data.resetUrl)}" style="display:inline-block;background:${BRAND_PRIMARY};color:#ffffff;text-decoration:none;font-weight:800;font-size:14px;padding:12px 16px;border-radius:4px">Criar senha nova</a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:8px 22px 22px">
+                <p style="margin:0;color:${BRAND_MUTED};font-size:13px;line-height:1.5">O link vale por ${data.expiresInMinutes} minutos e só pode ser usado uma vez. Se não foi você, ignore este e-mail: sua senha continua a mesma.</p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:18px 22px;background:${BRAND_BACKGROUND};border-top:1px solid ${BRAND_BORDER};text-align:center">
+                <p style="margin:0;color:${BRAND_MUTED};font-size:12px;line-height:1.5">Esta é uma mensagem automática do AndCheck.</p>
+                <p style="margin:8px 0 0;color:#94a3b8;font-size:11px">&copy; ${year} AndCheck</p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  return { subject, html, text };
+}

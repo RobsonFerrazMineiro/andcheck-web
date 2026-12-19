@@ -672,6 +672,12 @@ model User {
   department    String?
   position      String?
   is_active     Boolean        @default(true)
+  /// Obriga a trocar a senha antes de usar o sistema (senha temporária).
+  must_change_password Boolean   @default(false)
+  /// Sessões abertas antes desta data deixam de valer.
+  password_changed_at  DateTime?
+  /// Sessão que fez a troca (continua valendo); null = todas caem.
+  password_changed_session String?
   tenantCompany Company        @relation(fields: [companyId], references: [id], onDelete: Restrict)
   companyId     String         @default("company-hydro-alunorte")
   workspace     Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
@@ -691,10 +697,25 @@ model User {
   nonConformityItemEvidences NonConformityItemEvidence[]
   nonConformityHistory       NonConformityHistory[]
   responsibleScaffolds       Scaffold[]                  @relation("ScaffoldResponsible")
+  passwordResetTokens        PasswordResetToken[]
 
   @@index([companyId])
   @@index([workspaceId])
   @@map("users")
+}
+
+/// Link de "Esqueci minha senha". Só o hash do token fica no banco.
+model PasswordResetToken {
+  id         String    @id @default(cuid())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  token_hash String    @unique
+  expires_at DateTime
+  used_at    DateTime?
+  created_at DateTime  @default(now())
+
+  @@index([userId, created_at])
+  @@map("password_reset_tokens")
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

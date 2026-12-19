@@ -17,6 +17,10 @@ import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/shared/confirm-dialog";
+import {
+  TemporaryPasswordDialog,
+  type TemporaryPasswordInfo,
+} from "@/components/users/temporary-password-dialog";
 import { ActiveStatusBadge } from "@/components/shared/active-status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
@@ -36,6 +40,7 @@ import {
 import {
   createUser,
   deleteUser,
+  resetUserPassword,
   setUserActive,
   updateUser,
 } from "@/lib/actions/user-actions";
@@ -140,6 +145,9 @@ export function UsuariosClient({
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
   const [statusTarget, setStatusTarget] = useState<UserRow | null>(null);
+  const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
+  const [temporaryPassword, setTemporaryPassword] =
+    useState<TemporaryPasswordInfo | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const users = initialData;
@@ -183,9 +191,12 @@ export function UsuariosClient({
     startTransition(async () => {
       const toastId = toast.loading("Criando usuário...");
       try {
-        await createUser(formData);
-        toast.success("Usuário criado com senha temporária andcheck@2025.", {
-          id: toastId,
+        const result = await createUser(formData);
+        toast.success("Usuário criado.", { id: toastId });
+        setTemporaryPassword({
+          name: String(formData.get("name") ?? "").trim(),
+          email: String(formData.get("email") ?? "").trim().toLowerCase(),
+          password: result.temporaryPassword,
         });
         setShowForm(false);
         setSelectedRoleId("");
@@ -227,6 +238,26 @@ export function UsuariosClient({
     });
   }
 
+  function handleResetPassword(user: UserRow) {
+    startTransition(async () => {
+      try {
+        const result = await resetUserPassword(user.id);
+        setResetTarget(null);
+        setTemporaryPassword({
+          name: user.name,
+          email: user.email,
+          password: result.temporaryPassword,
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error
+            ? error.message
+            : "Não foi possível gerar a senha temporária.",
+        );
+      }
+    });
+  }
+
   function handleDelete(user: UserRow) {
     startTransition(async () => {
       try {
@@ -243,6 +274,33 @@ export function UsuariosClient({
 
   return (
     <div className={`min-w-0 ${surface.pageStack}`}>
+      <TemporaryPasswordDialog
+        info={temporaryPassword}
+        onClose={() => setTemporaryPassword(null)}
+      />
+      <ConfirmDialog
+        open={Boolean(resetTarget)}
+        title="Gerar senha temporária"
+        description="A senha atual deixa de funcionar e a pessoa sai de todos os aparelhos. No próximo acesso, ela cria uma senha nova."
+        details={
+          resetTarget ? (
+            <div className="space-y-1">
+              <p className={`${typography.bodyStrong} text-foreground`}>
+                {resetTarget.name}
+              </p>
+              <p className={`${typography.bodyMuted} text-muted-foreground`}>
+                {resetTarget.email}
+              </p>
+            </div>
+          ) : null
+        }
+        confirmLabel="Gerar senha"
+        pending={isPending}
+        onCancel={() => setResetTarget(null)}
+        onConfirm={() => {
+          if (resetTarget) handleResetPassword(resetTarget);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Excluir usuário"
@@ -730,6 +788,21 @@ export function UsuariosClient({
                       }
                     >
                       <Power className="h-3.5 w-3.5" />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      disabled={isPending || isCurrentUser}
+                      onClick={() => setResetTarget(user)}
+                      aria-label={`Gerar senha temporária para ${user.name}`}
+                      title={
+                        isCurrentUser
+                          ? "Para trocar a sua senha, use Meu Perfil."
+                          : "Gerar senha temporária"
+                      }
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       type="button"

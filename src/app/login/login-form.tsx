@@ -2,6 +2,7 @@
 
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { signIn } from "next-auth/react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 
@@ -15,6 +16,7 @@ export function LoginForm() {
     requestedCallbackUrl.startsWith("/") && !requestedCallbackUrl.startsWith("//")
       ? requestedCallbackUrl
       : "/dashboard";
+  const passwordWasReset = searchParams.get("senha") === "redefinida";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -54,6 +56,14 @@ export function LoginForm() {
   return (
     <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
       <h2 className="text-lg font-semibold mb-5">Entrar na plataforma</h2>
+      {passwordWasReset && !error ? (
+        <p
+          role="status"
+          className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800"
+        >
+          Senha redefinida. Entre com a senha nova.
+        </p>
+      ) : null}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="email" className="text-sm font-medium">
@@ -73,9 +83,17 @@ export function LoginForm() {
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="password" className="text-sm font-medium">
-            Senha
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor="password" className="text-sm font-medium">
+              Senha
+            </label>
+            <Link
+              href="/esqueci-senha"
+              className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Esqueci minha senha
+            </Link>
+          </div>
           <div className="relative">
             <input
               id="password"
