@@ -40,6 +40,8 @@ export default auth((req) => {
     // Protegida pelo segredo do cron, não pela sessão.
     "/api/notifications/daily-check",
     "/qr",
+    // Logo usada nos e-mails: o programa de e-mail baixa sem login.
+    "/email/",
   ];
   const isPublic = publicPaths.some((path) => pathname.startsWith(path));
 

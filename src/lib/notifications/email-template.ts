@@ -165,17 +165,7 @@ export function buildNotificationEmail(
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;border-collapse:collapse;background:#ffffff;border:1px solid ${BRAND_BORDER}">
             <tr>
-              <td style="padding:18px 22px;background:${BRAND_DARK};border-bottom:4px solid ${BRAND_PRIMARY}">
-                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
-                  <tr>
-                    <td style="vertical-align:middle">
-                      <span style="display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;background:${BRAND_PRIMARY};color:#ffffff;font-weight:800;font-size:13px;border-radius:4px" aria-label="AndCheck">AC</span>
-                      <span style="display:inline-block;margin-left:10px;color:#ffffff;font-weight:800;font-size:15px;letter-spacing:.14em;vertical-align:middle">${BRAND_NAME}</span>
-                    </td>
-                    <td align="right" style="color:#cbd5e1;font-size:12px;vertical-align:middle">Comunicação operacional</td>
-                  </tr>
-                </table>
-              </td>
+              ${emailHeader(appBaseUrl, "Comunicação operacional")}
             </tr>
             <tr>
               <td style="padding:24px 22px 8px">
@@ -241,6 +231,24 @@ export function buildNotificationEmail(
     actionUrl,
     actionLabel,
   };
+}
+
+export const EMAIL_LOGO_PATH = "/email/andcheck-logo-email.png";
+
+/**
+ * Cabeçalho branco com a logo. A imagem fica em public/email, que é
+ * liberada sem login no proxy para os programas de e-mail conseguirem baixar.
+ */
+function emailHeader(appBaseUrl: string, caption: string) {
+  const logoUrl = new URL(EMAIL_LOGO_PATH, appBaseUrl).toString();
+  return `<td style="padding:16px 22px;background:#ffffff;border-bottom:4px solid ${BRAND_PRIMARY}">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse">
+                  <tr>
+                    <td style="vertical-align:middle"><img src="${escapeHtml(logoUrl)}" width="160" height="44" alt="AndCheck" style="display:block;width:160px;height:auto;border:0;outline:none;text-decoration:none;color:${BRAND_PRIMARY};font-weight:800;font-size:18px"></td>
+                    <td align="right" style="color:${BRAND_MUTED};font-size:12px;vertical-align:middle">${escapeHtml(caption)}</td>
+                  </tr>
+                </table>
+              </td>`;
 }
 
 function compactRows(
@@ -430,10 +438,7 @@ export function buildNotificationDigestEmail(
         <td align="center">
           <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;border-collapse:collapse;background:#ffffff;border:1px solid ${BRAND_BORDER}">
             <tr>
-              <td style="padding:18px 22px;background:${BRAND_DARK};border-bottom:4px solid ${BRAND_PRIMARY}">
-                <span style="display:inline-block;width:32px;height:32px;line-height:32px;text-align:center;background:${BRAND_PRIMARY};color:#ffffff;font-weight:800;font-size:13px;border-radius:4px" aria-label="AndCheck">AC</span>
-                <span style="display:inline-block;margin-left:10px;color:#ffffff;font-weight:800;font-size:15px;letter-spacing:.14em;vertical-align:middle">${BRAND_NAME}</span>
-              </td>
+              ${emailHeader(appBaseUrl, "Resumo diário")}
             </tr>
             <tr>
               <td style="padding:24px 22px 8px">

@@ -133,7 +133,7 @@ describe("notification email template", () => {
     });
 
     expect(email.subject).toBe("[AndCheck] Andaime AND-001 vencido");
-    expect(email.html).toContain("ANDCHECK");
+    expect(email.html).toContain('alt="AndCheck"');
     expect(email.html).toContain("Montisol");
     expect(email.html).toContain("AND-001");
     expect(email.html).toContain("TAG");
@@ -233,6 +233,9 @@ describe("notification digest email", () => {
     expect(email.html).toContain("https://app.andcheck.com.br/andaimes/s1");
     expect(email.html).toContain("https://app.andcheck.com.br/nao-conformidades/nc1");
     expect(email.html).toContain("Olá, <strong");
+    expect(email.html).toContain(
+      'src="https://app.andcheck.com.br/email/andcheck-logo-email.png"',
+    );
   });
 });
 
