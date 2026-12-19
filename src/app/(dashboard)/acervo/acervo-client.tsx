@@ -329,9 +329,9 @@ export function AcervoClient({
         <FilterShell
           title="Filtros"
           meta={`${filtered.length}/${archiveRows.length}`}
-          contentClassName="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-[1.2fr_150px_150px_130px_125px_125px_130px_150px_180px]"
+          contentClassName="grid min-w-0 grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5"
         >
-          <FilterField label="Busca">
+          <FilterField label="Busca" className="md:col-span-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground/50" />
             <Input
@@ -375,7 +375,7 @@ export function AcervoClient({
             aria-label="Período inicial"
             value={periodStart}
             onChange={(event) => setPeriodStart(event.target.value)}
-            className={control.inputSm}
+            className={`w-full ${control.inputSm}`}
           />
           </FilterField>
           <FilterField label="Fim">
@@ -384,12 +384,12 @@ export function AcervoClient({
             aria-label="Período final"
             value={periodEnd}
             onChange={(event) => setPeriodEnd(event.target.value)}
-            className={control.inputSm}
+            className={`w-full ${control.inputSm}`}
           />
           </FilterField>
           <FilterField label="NCs">
           <Select value={hasNcFilter} onValueChange={setHasNcFilter}>
-            <SelectTrigger className={control.selectSm}>
+            <SelectTrigger className={`w-full ${control.selectSm}`}>
               <SelectValue placeholder="Possui NC" />
             </SelectTrigger>
             <SelectContent>
@@ -401,7 +401,7 @@ export function AcervoClient({
           </FilterField>
           <FilterField label="Documentos">
           <Select value={hasDocsFilter} onValueChange={setHasDocsFilter}>
-            <SelectTrigger className={control.selectSm}>
+            <SelectTrigger className={`w-full ${control.selectSm}`}>
               <SelectValue placeholder="Possui documentos" />
             </SelectTrigger>
             <SelectContent>
