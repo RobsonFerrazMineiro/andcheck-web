@@ -119,11 +119,11 @@ async function main() {
   const hash = await bcrypt.hash("andcheck@2025", 12);
 
   const admin = await prisma.user.upsert({
-    where: { email: "admin@andcheck.com" },
+    where: { email: "admin@andcheck.com.br" },
     update: {},
     create: {
       name: "Administrador",
-      email: "admin@andcheck.com",
+      email: "admin@andcheck.com.br",
       password_hash: hash,
       role: "admin",
       companyId: DEFAULT_COMPANY_ID,
@@ -132,11 +132,11 @@ async function main() {
   });
 
   const inspector = await prisma.user.upsert({
-    where: { email: "inspetor@andcheck.com" },
+    where: { email: "inspetor@andcheck.com.br" },
     update: {},
     create: {
       name: "Joao Inspetor",
-      email: "inspetor@andcheck.com",
+      email: "inspetor@andcheck.com.br",
       password_hash: await bcrypt.hash("inspetor@2025", 12),
       role: "inspector",
       companyId: DEFAULT_COMPANY_ID,
@@ -148,28 +148,28 @@ async function main() {
   for (const testUser of [
     {
       name: "SUPER_ADMIN",
-      email: "super.admin@andcheck.com",
+      email: "super.admin@andcheck.com.br",
       roleCode: "SUPER_ADMIN",
       company: "Hydro Alunorte",
       companyId: DEFAULT_COMPANY_ID,
     },
     {
       name: "HSE_HYDRO",
-      email: "hse.hydro@andcheck.com",
+      email: "hse.hydro@andcheck.com.br",
       roleCode: "HSE_HYDRO",
       company: "Hydro Alunorte",
       companyId: DEFAULT_COMPANY_ID,
     },
     {
       name: "ADMIN_EMPRESA_KW",
-      email: "admin.kw@andcheck.com",
+      email: "admin.kw@andcheck.com.br",
       roleCode: "ADMIN_EMPRESA",
       company: "KW Brasil",
       companyId: "company-kw-brasil",
     },
     {
       name: "ADMIN_EMPRESA_MONTISOL",
-      email: "admin.montisol@andcheck.com",
+      email: "admin.montisol@andcheck.com.br",
       roleCode: "ADMIN_EMPRESA",
       company: "Montisol",
       companyId: "company-montisol",
@@ -227,12 +227,12 @@ async function main() {
   console.log(`   ${permissions.size} permissoes`);
   console.log(`   ${signaturePolicyData.policies.length} politica(s) de assinatura`);
   console.log("Usuarios criados:");
-  console.log("   admin@andcheck.com / andcheck@2025");
-  console.log("   inspetor@andcheck.com / inspetor@2025");
-  console.log("   super.admin@andcheck.com / andcheck@2025");
-  console.log("   hse.hydro@andcheck.com / andcheck@2025");
-  console.log("   admin.kw@andcheck.com / andcheck@2025");
-  console.log("   admin.montisol@andcheck.com / andcheck@2025");
+  console.log("   admin@andcheck.com.br / andcheck@2025");
+  console.log("   inspetor@andcheck.com.br / inspetor@2025");
+  console.log("   super.admin@andcheck.com.br / andcheck@2025");
+  console.log("   hse.hydro@andcheck.com.br / andcheck@2025");
+  console.log("   admin.kw@andcheck.com.br / andcheck@2025");
+  console.log("   admin.montisol@andcheck.com.br / andcheck@2025");
 }
 
 main()

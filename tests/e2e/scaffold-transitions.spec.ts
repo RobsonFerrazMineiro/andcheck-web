@@ -6,13 +6,13 @@
  *
  * Prerequisites:
  *   - Dev/production server running on http://localhost:3000
- *   - At least one user with admin role (default: admin@andcheck.com)
+ *   - At least one user with admin role (default: admin@andcheck.com.br)
  *   - E2E_SKIP_WEBSERVER=1 pnpm e2e
  */
 
 import { expect, test } from "@playwright/test";
 
-const email = process.env.E2E_EMAIL ?? "admin@andcheck.com";
+const email = process.env.E2E_EMAIL ?? "admin@andcheck.com.br";
 const password = process.env.E2E_PASSWORD ?? "andcheck@2025";
 
 async function login(page: import("@playwright/test").Page) {

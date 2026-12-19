@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const email = process.env.E2E_EMAIL ?? "admin@andcheck.com";
+const email = process.env.E2E_EMAIL ?? "admin@andcheck.com.br";
 const password = process.env.E2E_PASSWORD ?? "andcheck@2025";
 
 async function gotoAppPage(page: import("@playwright/test").Page, route: string) {

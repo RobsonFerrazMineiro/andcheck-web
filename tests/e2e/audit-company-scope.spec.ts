@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-const email = process.env.E2E_COMPANY_EMAIL ?? "raquel.mendes@andcheck.com";
+const email = process.env.E2E_COMPANY_EMAIL ?? "raquel.mendes@andcheck.com.br";
 const password = process.env.E2E_COMPANY_PASSWORD ?? "andcheck@2025";
 
 async function login(page: import("@playwright/test").Page) {
