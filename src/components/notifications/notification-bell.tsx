@@ -4,14 +4,22 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import {
   getNotificationBellData,
+  markAllNotificationsAsRead,
   markNotificationAsRead,
 } from "@/lib/actions/notification-actions";
+import { notificationEntityPath } from "@/lib/notifications/catalog";
+import {
+  formatNotificationDateTime,
+  formatNotificationTime,
+  isNotificationUnread,
+  notificationSummary,
+} from "@/lib/notifications/format";
 import {
   notificationSeverityTone,
   SEMANTIC_TONE_CLASSES,
 } from "@/lib/semantic-tones";
 import { cn } from "@/lib/utils";
-import { Bell, Check, ExternalLink, Settings } from "lucide-react";
+import { Bell, Check, CheckCheck, Settings } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 
@@ -88,6 +96,40 @@ export function NotificationBell({
     };
   }, [open]);
 
+  function markLocallyAsRead(id: string) {
+    setBellData((current) => {
+      const target = current.latest.find((item) => item.id === id);
+      const wasUnread = target ? isNotificationUnread(target.status) : false;
+      return {
+        unreadCount: wasUnread
+          ? Math.max(0, current.unreadCount - 1)
+          : current.unreadCount,
+        latest: current.latest.map((item) =>
+          item.id === id ? { ...item, status: "READ" } : item,
+        ),
+      };
+    });
+  }
+
+  function openNotification(notification: BellNotification) {
+    setOpen(false);
+    if (!isNotificationUnread(notification.status)) return;
+    markLocallyAsRead(notification.id);
+    void markNotificationAsRead(notification.id).catch(() => undefined);
+  }
+
+  function markAllRead() {
+    startTransition(async () => {
+      await markAllNotificationsAsRead();
+      setBellData((current) => ({
+        unreadCount: 0,
+        latest: current.latest.map((item) =>
+          isNotificationUnread(item.status) ? { ...item, status: "READ" } : item,
+        ),
+      }));
+    });
+  }
+
   return (
     <div ref={containerRef} className={cn("relative", className)}>
       <Button
@@ -122,15 +164,31 @@ export function NotificationBell({
             panelClassName,
           )}
         >
-          <div className="flex items-center justify-between border-b p-3">
+          <div className="flex items-center justify-between gap-2 border-b p-3">
             <div>
               <p id="notification-bell-title" className={`${typography.bodyStrong} text-foreground`}>
                 Notificações
               </p>
               <p className={`${typography.sectionDescription} text-muted-foreground`}>
-                {bellData.unreadCount} não lida(s)
+                {bellData.unreadCount === 0
+                  ? "Nenhuma não lida"
+                  : bellData.unreadCount === 1
+                    ? "1 não lida"
+                    : `${bellData.unreadCount} não lidas`}
               </p>
             </div>
+            {bellData.unreadCount > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={isPending}
+                onClick={markAllRead}
+              >
+                <CheckCheck className="size-3" />
+                Marcar todas como lidas
+              </Button>
+            )}
           </div>
 
           <div className="max-h-96 overflow-y-auto">
@@ -142,66 +200,74 @@ export function NotificationBell({
                 className="border-0 py-6 shadow-none"
               />
             ) : (
-              bellData.latest.map((notification) => (
-                <div
-                  key={notification.id}
-                  className="border-b p-3 last:border-b-0"
-                >
-                  <div className="flex items-start gap-3">
-                    <span
-                      className={`mt-1 size-2 shrink-0 rounded-full ${severityDot(notification.severity)}`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className={`line-clamp-1 ${typography.bodyStrong} text-foreground`}>
-                        {notification.title}
-                      </p>
-                      {notificationSummary(notification) ? (
-                        <p className={`mt-1 line-clamp-1 ${typography.sectionDescription} text-muted-foreground`}>
-                          {notificationSummary(notification)}
-                        </p>
-                      ) : null}
-                      <div className="mt-2 flex items-center gap-2">
-                        <Button asChild variant="ghost" size="xs">
-                          <Link
-                            href={entityPath(notification)}
-                            onClick={() => setOpen(false)}
-                          >
-                            <ExternalLink className="size-3" />
-                            Abrir
-                          </Link>
-                        </Button>
-                        {notification.status !== "READ" && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="xs"
-                            disabled={isPending}
-                            onClick={() => {
-                              startTransition(async () => {
-                                await markNotificationAsRead(notification.id);
-                                setBellData((current) => ({
-                                  unreadCount: Math.max(
-                                    0,
-                                    current.unreadCount - 1,
-                                  ),
-                                  latest: current.latest.map((item) =>
-                                    item.id === notification.id
-                                      ? { ...item, status: "READ" }
-                                      : item,
-                                  ),
-                                }));
-                              });
-                            }}
-                          >
-                            <Check className="size-3" />
-                            Lida
-                          </Button>
-                        )}
-                      </div>
-                    </div>
+              bellData.latest.map((notification) => {
+                const unread = isNotificationUnread(notification.status);
+                const summary = notificationSummary(notification);
+                return (
+                  <div
+                    key={notification.id}
+                    className={cn(
+                      "flex items-start gap-1 border-b last:border-b-0",
+                      unread && "bg-primary/5",
+                    )}
+                  >
+                    <Link
+                      href={notificationEntityPath(
+                        notification.entityType,
+                        notification.entityId,
+                      )}
+                      onClick={() => openNotification(notification)}
+                      className="flex min-w-0 flex-1 items-start gap-3 p-3 hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none"
+                    >
+                      <span
+                        className={`mt-1.5 size-2 shrink-0 rounded-full ${severityDot(notification.severity)}`}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            "line-clamp-2",
+                            typography.bodyStrong,
+                            unread ? "text-foreground" : "font-normal text-muted-foreground",
+                          )}
+                        >
+                          {notification.title}
+                        </span>
+                        {summary ? (
+                          <span className={`mt-0.5 line-clamp-1 ${typography.sectionDescription} text-muted-foreground`}>
+                            {summary}
+                          </span>
+                        ) : null}
+                        <span
+                          className={`mt-1 block ${typography.sectionDescription} text-muted-foreground`}
+                          title={formatNotificationDateTime(notification.createdAt)}
+                        >
+                          {formatNotificationTime(notification.createdAt)}
+                          {unread ? " · não lida" : ""}
+                        </span>
+                      </span>
+                    </Link>
+                    {unread && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="mr-1 mt-2 size-7 shrink-0"
+                        aria-label={`Marcar "${notification.title}" como lida`}
+                        title="Marcar como lida"
+                        disabled={isPending}
+                        onClick={() => {
+                          startTransition(async () => {
+                            await markNotificationAsRead(notification.id);
+                            markLocallyAsRead(notification.id);
+                          });
+                        }}
+                      >
+                        <Check className="size-3.5" />
+                      </Button>
+                    )}
                   </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
           <div className="grid gap-1 border-t p-2">
@@ -226,33 +292,4 @@ export function NotificationBell({
 
 function severityDot(severity: string) {
   return SEMANTIC_TONE_CLASSES[notificationSeverityTone(severity)].dot;
-}
-
-function notificationSummary(notification: BellNotification) {
-  const message = notification.message.trim();
-  if (!message) return "";
-
-  const titleCode = notification.title.match(/[A-Z]{2,}-\d{4}-\d{4,}/)?.[0];
-  if (titleCode && message.includes(titleCode)) {
-    return "";
-  }
-
-  return message;
-}
-
-function entityPath(notification: BellNotification) {
-  if (!notification.entityType || !notification.entityId) return "/notificacoes";
-  if (notification.entityType === "SCAFFOLD") {
-    return `/andaimes/${notification.entityId}`;
-  }
-  if (notification.entityType === "INSPECTION") {
-    return `/inspecoes/${notification.entityId}`;
-  }
-  if (notification.entityType === "NONCONFORMITY") {
-    return `/nao-conformidades/${notification.entityId}`;
-  }
-  if (notification.entityType === "DOCUMENT") {
-    return `/documentos/${notification.entityId}`;
-  }
-  return "/notificacoes";
 }

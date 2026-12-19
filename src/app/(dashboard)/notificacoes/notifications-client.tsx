@@ -1,5 +1,6 @@
 "use client";
 
+import { NotificationBulkActions } from "@/components/notifications/notification-bulk-actions";
 import { NotificationListActions } from "@/components/notifications/notification-list-actions";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -8,14 +9,23 @@ import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
-  archiveAllNotifications,
-  markAllNotificationsAsRead,
+  markNotificationAsRead,
   type NotificationFilter,
 } from "@/lib/actions/notification-actions";
 import { control, surface, typography } from "@/lib/design-system";
-import { NOTIFICATION_ENTITY_GROUPS } from "@/lib/notifications/catalog";
+import {
+  NOTIFICATION_ENTITY_GROUPS,
+  notificationEntityPath,
+} from "@/lib/notifications/catalog";
+import {
+  formatNotificationDateTime,
+  formatNotificationTime,
+  isNotificationUnread,
+  notificationSummary,
+} from "@/lib/notifications/format";
+import { cn } from "@/lib/utils";
 import { useOfflineEntityCache } from "@/lib/offline/use-offline-entity-cache";
-import { Archive, Bell, Check } from "lucide-react";
+import { Bell } from "lucide-react";
 import Link from "next/link";
 
 const FILTERS: { value: NotificationFilter; label: string }[] = [
@@ -73,7 +83,7 @@ export function NotificationsClient({
             AndCheck • Notificações
           </div>
           <h1 className={`${typography.pageTitle} text-foreground`}>
-            Notificacoes
+            Notificações
           </h1>
           <p
             className={`mt-0.5 ${typography.sectionDescription} text-muted-foreground`}
@@ -81,31 +91,14 @@ export function NotificationsClient({
             Alertas internos, histórico e preferências por canal.
           </p>
         </div>
-        <div className="grid w-full grid-cols-2 gap-2 sm:w-auto">
-          <form action={markAllNotificationsAsRead}>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={isOfflineFallback}
-              className={`${control.buttonSm} w-full gap-1.5 px-3`}
-            >
-              <Check className="size-3.5" />
-              Marcar como lidas
-            </Button>
-          </form>
-          <form action={archiveAllNotifications}>
-            <Button
-              type="submit"
-              size="sm"
-              variant="outline"
-              disabled={isOfflineFallback}
-              className={`${control.buttonSm} w-full gap-1.5 px-3`}
-            >
-              <Archive className="size-3.5" />
-              Arquivar todas
-            </Button>
-          </form>
-        </div>
+        <NotificationBulkActions
+          unreadCount={
+            notifications.filter((item) => isNotificationUnread(item.status))
+              .length
+          }
+          totalCount={notifications.length}
+          disabled={isOfflineFallback}
+        />
       </div>
 
       <OfflineDataNotice
@@ -160,54 +153,88 @@ export function NotificationsClient({
               className="border-dashed"
             />
           ) : (
-            filtered.map((notification) => (
-              <div
-                key={notification.id}
-                className={`grid gap-3 p-4 md:grid-cols-[1fr_auto] ${surface.mutedInset}`}
-              >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={
-                        notification.severity === "CRITICAL"
-                          ? "destructive"
-                          : "outline"
-                      }
+            filtered.map((notification) => {
+              const unread = isNotificationUnread(notification.status);
+              const summary = notificationSummary(notification);
+              const href = notificationEntityPath(
+                notification.entityType,
+                notification.entityId,
+              );
+              return (
+                <div
+                  key={notification.id}
+                  className={cn(
+                    "grid gap-3 p-4 md:grid-cols-[1fr_auto]",
+                    surface.mutedInset,
+                    unread && "border-l-4 border-l-primary bg-primary/5",
+                  )}
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {unread && <Badge>Não lida</Badge>}
+                      <Badge
+                        variant={
+                          notification.severity === "CRITICAL"
+                            ? "destructive"
+                            : "outline"
+                        }
+                      >
+                        {severityLabel(notification.severity)}
+                      </Badge>
+                      <Badge variant="secondary">
+                        {groupLabel(notification.type)}
+                      </Badge>
+                      <span
+                        className={`${typography.bodyMuted} text-muted-foreground`}
+                        title={formatNotificationDateTime(notification.createdAt)}
+                      >
+                        {formatNotificationTime(notification.createdAt)}
+                      </span>
+                    </div>
+                    <h2
+                      className={cn(
+                        "mt-3",
+                        typography.bodyStrong,
+                        !unread && "font-normal text-muted-foreground",
+                      )}
                     >
-                      {severityLabel(notification.severity)}
-                    </Badge>
-                    <Badge variant="secondary">
-                      {groupLabel(notification.type)}
-                    </Badge>
-                    <span className={`${typography.bodyMuted} text-muted-foreground`}>
-                      {formatDate(notification.createdAt)}
-                    </span>
-                  </div>
-                  <h2 className={`mt-3 ${typography.bodyStrong}`}>
-                    {notification.title}
-                  </h2>
-                  {notificationSummary(notification) ? (
-                    <p className={`mt-1 ${typography.sectionDescription} text-muted-foreground`}>
-                      {notificationSummary(notification)}
+                      <Link
+                        href={href}
+                        className="hover:underline"
+                        onClick={() => {
+                          if (unread) {
+                            void markNotificationAsRead(notification.id).catch(
+                              () => undefined,
+                            );
+                          }
+                        }}
+                      >
+                        {notification.title}
+                      </Link>
+                    </h2>
+                    {summary ? (
+                      <p className={`mt-1 ${typography.sectionDescription} text-muted-foreground`}>
+                        {summary}
+                      </p>
+                    ) : null}
+                    <p className={`mt-2 ${typography.sectionDescription} text-muted-foreground`}>
+                      {notification.company.name}
+                      {notification.workspace?.name
+                        ? ` / ${notification.workspace.name}`
+                        : ""}
                     </p>
-                  ) : null}
-                  <p className={`mt-2 ${typography.sectionDescription} text-muted-foreground`}>
-                    {notification.company.name}
-                    {notification.workspace?.name
-                      ? ` / ${notification.workspace.name}`
-                      : ""}
-                  </p>
-                </div>
+                  </div>
 
-                <NotificationListActions
-                  id={notification.id}
-                  title={notification.title}
-                  href={entityPath(notification)}
-                  status={notification.status}
-                  disabled={isOfflineFallback}
-                />
-              </div>
-            ))
+                  <NotificationListActions
+                    id={notification.id}
+                    title={notification.title}
+                    href={href}
+                    status={notification.status}
+                    disabled={isOfflineFallback}
+                  />
+                </div>
+              );
+            })
           )}
         </div>
       </section>
@@ -237,12 +264,6 @@ function filterLabel(filter: NotificationFilter) {
   return filter;
 }
 
-function formatDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleString("pt-BR");
-}
-
 function severityLabel(severity: string) {
   if (severity === "CRITICAL") return "Crítica";
   if (severity === "WARNING") return "Atenção";
@@ -257,36 +278,4 @@ function groupLabel(type: keyof typeof NOTIFICATION_ENTITY_GROUPS) {
   if (group === "NONCONFORMITY") return "NCs";
   if (group === "DOCUMENT") return "Documentos";
   return "Geral";
-}
-
-function notificationSummary(notification: Pick<NotificationRow, "title" | "message">) {
-  const message = notification.message.trim();
-  if (!message) return "";
-
-  const titleCode = notification.title.match(/[A-Z]{2,}-\d{4}-\d{4,}/)?.[0];
-  if (titleCode && message.includes(titleCode)) {
-    return "";
-  }
-
-  return message;
-}
-
-function entityPath(notification: {
-  entityType: string | null;
-  entityId: string | null;
-}) {
-  if (!notification.entityType || !notification.entityId) return "/notificacoes";
-  if (notification.entityType === "SCAFFOLD") {
-    return `/andaimes/${notification.entityId}`;
-  }
-  if (notification.entityType === "INSPECTION") {
-    return `/inspecoes/${notification.entityId}`;
-  }
-  if (notification.entityType === "NONCONFORMITY") {
-    return `/nao-conformidades/${notification.entityId}`;
-  }
-  if (notification.entityType === "DOCUMENT") {
-    return `/documentos/${notification.entityId}`;
-  }
-  return "/notificacoes";
 }

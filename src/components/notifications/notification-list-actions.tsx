@@ -69,7 +69,7 @@ export function NotificationListActions({
       <ConfirmDialog
         open={archiveOpen}
         title="Arquivar notificação"
-        description="A notificação será removida da central principal."
+        description="A notificação será removida da central e não poderá ser vista de novo."
         details={
           <p className={`${typography.bodyStrong} text-foreground`}>{title}</p>
         }
@@ -85,7 +85,14 @@ export function NotificationListActions({
           size="sm"
           className={`${control.buttonSm} gap-1.5 px-3`}
         >
-          <Link href={href}>
+          <Link
+            href={href}
+            onClick={() => {
+              if (status !== "READ" && status !== "ARCHIVED") {
+                void markNotificationAsRead(id).catch(() => undefined);
+              }
+            }}
+          >
             <ExternalLink className="size-3.5" />
             Abrir
           </Link>

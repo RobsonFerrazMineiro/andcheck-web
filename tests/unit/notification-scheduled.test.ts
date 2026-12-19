@@ -152,4 +152,21 @@ describe("runDailyNotificationChecks", () => {
       scaffoldExpiring: 2,
     });
   });
+
+  it("só procura andaimes liberados ou vencidos", async () => {
+    const { runDailyNotificationChecks } = await import(
+      "@/lib/notifications/scheduled"
+    );
+    mocks.scaffoldFindMany.mockResolvedValue([]);
+
+    await runDailyNotificationChecks(new Date("2026-07-25T12:00:00.000Z"));
+
+    expect(mocks.scaffoldFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          status: { in: ["liberado", "vencido"] },
+        }),
+      }),
+    );
+  });
 });

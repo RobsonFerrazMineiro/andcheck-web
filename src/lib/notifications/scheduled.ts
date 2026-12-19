@@ -37,7 +37,9 @@ export async function runDailyNotificationChecks(now = new Date()) {
     await Promise.all([
       prisma.scaffold.findMany({
         where: {
-          status: { notIn: [ScaffoldStatus.desmontado] },
+          // Só andaimes em uso: liberados (ou já marcados como vencidos).
+          // Em montagem, reprovados ou interditados não geram aviso.
+          status: { in: [ScaffoldStatus.liberado, ScaffoldStatus.vencido] },
           validity_date: { lte: maxDate },
         },
         include: { tenantCompany: { select: { name: true } } },
@@ -79,7 +81,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
         type: "SCAFFOLD_EXPIRED",
         severity: "CRITICAL",
         title: `Andaime ${scaffold.code} vencido`,
-        message: `O andaime ${scaffold.code} esta vencido.`,
+        message: `O andaime ${scaffold.code} está vencido.`,
         entityType: "SCAFFOLD",
         entityId: scaffold.id,
         channels: ["INTERNAL", "EMAIL"],
@@ -177,7 +179,7 @@ export async function runDailyNotificationChecks(now = new Date()) {
         type: "DOCUMENT_EXPIRED",
         severity: "CRITICAL",
         title: `Documento ${document.title} vencido`,
-        message: `O documento ${document.title} esta vencido.`,
+        message: `O documento ${document.title} está vencido.`,
         entityType: "DOCUMENT",
         entityId: document.id,
         channels: ["INTERNAL", "EMAIL"],
