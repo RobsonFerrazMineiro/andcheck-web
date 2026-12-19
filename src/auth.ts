@@ -1,5 +1,6 @@
 import { DEFAULT_COMPANY_ID, DEFAULT_WORKSPACE_ID } from "@/lib/multi-company";
 import { resolveAuditRequestContext } from "@/lib/audit-context";
+import { isLoginLocked, recordFailedLogin } from "@/lib/login-attempts";
 import { prisma } from "@/lib/prisma";
 import { AuditAction, AuditEntityType } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -36,8 +37,18 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         if (!user || !user.is_active) return null;
 
+        // Depois de várias senhas erradas, a conta fica bloqueada por 15 min,
+        // mesmo que a próxima senha esteja certa.
+        if (await isLoginLocked(user.id)) return null;
+
         const valid = await bcrypt.compare(password, user.password_hash);
-        if (!valid) return null;
+        if (!valid) {
+          const requestContext = await resolveAuditRequestContext().catch(
+            () => null,
+          );
+          await recordFailedLogin(user, requestContext ?? {});
+          return null;
+        }
 
         return {
           id: user.id,

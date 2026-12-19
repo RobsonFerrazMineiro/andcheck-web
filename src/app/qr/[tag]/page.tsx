@@ -34,7 +34,7 @@ const STATUS_CFG = {
     icon: CheckCircle2,
   },
   pendente_liberacao: {
-    label: "PEND. LIBERACAO",
+    label: "PEND. LIBERAÇÃO",
     msg: "Montagem concluída. Aguardando inspeção de liberação. Uso não autorizado.",
     bg: "bg-amber-500",
     ring: "ring-amber-500/50",
@@ -70,7 +70,7 @@ const STATUS_CFG = {
   },
   desmontado: {
     label: "DESMONTADO",
-    msg: "Este andaime foi desmontado e esta fora de operacao.",
+    msg: "Este andaime foi desmontado e está fora de operação.",
     bg: "bg-slate-500",
     ring: "ring-slate-500/50",
     icon: AlertTriangle,

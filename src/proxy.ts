@@ -37,6 +37,8 @@ export default auth((req) => {
     "/logout",
     "/api/auth",
     "/api/connectivity",
+    // Protegida pelo segredo do cron, não pela sessão.
+    "/api/notifications/daily-check",
     "/qr",
   ];
   const isPublic = publicPaths.some((path) => pathname.startsWith(path));

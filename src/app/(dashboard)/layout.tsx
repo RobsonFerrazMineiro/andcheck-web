@@ -26,7 +26,7 @@ const NORMS = ["NR-18", "NR-35", "NBR 6494", "ISO 45001", "ISO 9001"];
 
 const ROLE_LABELS: Record<string, string> = {
   SUPER_ADMIN: "Super Admin",
-  HSE_HYDRO: "HSE Hydro",
+  HSE_HYDRO: "HSE da Contratante",
   HSE_GERENCIADORA: "HSE Gerenciadora",
   ADMIN_EMPRESA: "Admin Empresa",
   HSE_EMPRESA: "HSE Empresa",

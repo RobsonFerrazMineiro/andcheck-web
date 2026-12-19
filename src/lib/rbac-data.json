@@ -1,7 +1,7 @@
 {
   "roles": [
     { "code": "SUPER_ADMIN", "name": "Super Admin" },
-    { "code": "HSE_HYDRO", "name": "HSE Hydro" },
+    { "code": "HSE_HYDRO", "name": "HSE da Contratante" },
     { "code": "HSE_GERENCIADORA", "name": "HSE Gerenciadora" },
     { "code": "ADMIN_EMPRESA", "name": "Admin Empresa" },
     { "code": "HSE_EMPRESA", "name": "HSE Empresa" },

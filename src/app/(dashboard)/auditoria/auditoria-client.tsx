@@ -354,6 +354,9 @@ function friendlyDescription(row: AuditRow) {
     case "NOTIFICATION_EMAIL_RESENT":
       return `${actor} reenviou e-mail da notificação ${entityLabel}.`;
     case "LOGIN":
+      if (isPlainObject(row.newValue) && row.newValue.failed === true) {
+        return `Tentativa de login com senha incorreta para ${entityLabel}.`;
+      }
       return `${actor} entrou no sistema.`;
     case "LOGOUT":
       return `${actor} saiu do sistema.`;

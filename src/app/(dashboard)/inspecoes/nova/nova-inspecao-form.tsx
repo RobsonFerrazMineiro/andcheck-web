@@ -941,7 +941,7 @@ export function NovaInspecaoForm({
 
       <div className={`flex items-center gap-3 ${surface.pageHeader}`}>
         <Button variant="ghost" size="icon" className="w-7 h-7" asChild>
-          <Link href="/inspecoes" aria-label="Voltar para inspeÃ§Ãµes">
+          <Link href="/inspecoes" aria-label="Voltar para inspeções">
             <ArrowLeft className="w-4 h-4" />
           </Link>
         </Button>
