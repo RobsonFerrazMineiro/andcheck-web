@@ -1,3 +1,4 @@
+import { parseScaffoldScope } from "@/components/shared/scaffold-scope-notice";
 import { getNonConformities } from "@/lib/actions/non-conformity-actions";
 import {
   NaoConformidadesClient,
@@ -20,7 +21,12 @@ type NonConformityRecord = Omit<
   };
 };
 
-export default async function NaoConformidadesPage() {
+export default async function NaoConformidadesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ scaffold_id?: string | string[]; scaffold_code?: string | string[] }>;
+}) {
+  const scaffoldScope = parseScaffoldScope(await searchParams);
   const raw = (await getNonConformities()) as NonConformityRecord[];
 
   const rows: NonConformityRow[] = raw.map((nc) => ({
@@ -45,5 +51,7 @@ export default async function NaoConformidadesPage() {
     _count: nc._count,
   }));
 
-  return <NaoConformidadesClient initialData={rows} />;
+  return (
+    <NaoConformidadesClient initialData={rows} scaffoldScope={scaffoldScope} />
+  );
 }

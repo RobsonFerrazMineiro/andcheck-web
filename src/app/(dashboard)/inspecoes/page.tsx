@@ -1,5 +1,6 @@
 import { getInspections } from "@/lib/actions/inspection-actions";
 import { canCurrentUser } from "@/lib/authz";
+import { parseScaffoldScope } from "@/components/shared/scaffold-scope-notice";
 import { InspecoesClient, type InspectionRow } from "./inspecoes-client";
 
 type InspectionRecord = {
@@ -14,7 +15,12 @@ type InspectionRecord = {
   notes: string | null;
 };
 
-export default async function InspecoesPage() {
+export default async function InspecoesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ scaffold_id?: string | string[]; scaffold_code?: string | string[] }>;
+}) {
+  const scaffoldScope = parseScaffoldScope(await searchParams);
   const [raw, canCreateInspection] = await Promise.all([
     getInspections(),
     canCurrentUser("inspections.create"),
@@ -34,6 +40,7 @@ export default async function InspecoesPage() {
     <InspecoesClient
       initialData={inspections}
       canCreateInspection={canCreateInspection}
+      scaffoldScope={scaffoldScope}
     />
   );
 }

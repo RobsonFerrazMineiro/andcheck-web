@@ -21,6 +21,10 @@ import {
   NonConformityBadge,
 } from "@/components/shared/non-conformity-badge";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
+import {
+  ScaffoldScopeNotice,
+  type ScaffoldScope,
+} from "@/components/shared/scaffold-scope-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
 import { SortOrderSelect } from "@/components/shared/sort-order-select";
 import { Input } from "@/components/ui/input";
@@ -90,8 +94,11 @@ function isOverdue(nc: NonConformityRow) {
 
 export function NaoConformidadesClient({
   initialData,
+  scaffoldScope = null,
 }: {
   initialData: NonConformityRow[];
+  /** Vindo do "Ver todas" de um andaime: mostra só as NCs dele. */
+  scaffoldScope?: ScaffoldScope | null;
 }) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -105,13 +112,20 @@ export function NaoConformidadesClient({
   const [responsibleFilter, setResponsibleFilter] = useState("all");
   const [dueFilter, setDueFilter] = useState("all");
   const {
-    data: nonConformities,
+    data: allNonConformities,
     isOfflineFallback,
     lastCachedAt,
   } = useOfflineEntityCache({
     storeName: "nonConformities",
     initialData,
   });
+  const nonConformities = useMemo(
+    () =>
+      scaffoldScope
+        ? allNonConformities.filter((nc) => nc.scaffold.id === scaffoldScope.id)
+        : allNonConformities,
+    [allNonConformities, scaffoldScope],
+  );
 
   const companies = useMemo(
     () =>
@@ -237,6 +251,14 @@ export function NaoConformidadesClient({
         label="não conformidades"
         lastCachedAt={lastCachedAt}
       />
+
+      {scaffoldScope && (
+        <ScaffoldScopeNotice
+          scope={scaffoldScope}
+          description="Mostrando só as não conformidades do andaime"
+          clearHref="/nao-conformidades"
+        />
+      )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {(

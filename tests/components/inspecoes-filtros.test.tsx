@@ -53,4 +53,18 @@ describe("Inspeções – filtros", () => {
     fireEvent.click(screen.getByRole("button", { name: "Limpar tudo" }));
     expect(codes()).toHaveLength(3);
   });
+
+  it("aberto pelo \"Ver todas\" de um andaime, mostra todo o histórico dele", () => {
+    render(
+      <InspecoesClient
+        initialData={data}
+        canCreateInspection={false}
+        scaffoldScope={{ id: "0001", code: "AND-0001" }}
+      />,
+    );
+    expect(codes()).toEqual(["/inspecoes/i2", "/inspecoes/i1"]);
+    expect(
+      screen.getByRole("link", { name: "Ver todos os andaimes" }),
+    ).toHaveAttribute("href", "/inspecoes");
+  });
 });

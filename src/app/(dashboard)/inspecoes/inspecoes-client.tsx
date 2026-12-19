@@ -15,6 +15,10 @@ import { useMemo, useState } from "react";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FilterField, FilterShell } from "@/components/shared/filter-shell";
 import { OfflineDataNotice } from "@/components/offline/offline-data-notice";
+import {
+  ScaffoldScopeNotice,
+  type ScaffoldScope,
+} from "@/components/shared/scaffold-scope-notice";
 import { MobileFilterPanel } from "@/components/shared/mobile-filter-panel";
 import {
   ActiveFilterChips,
@@ -73,9 +77,12 @@ export type InspectionRow = {
 export function InspecoesClient({
   initialData,
   canCreateInspection,
+  scaffoldScope = null,
 }: {
   initialData: InspectionRow[];
   canCreateInspection: boolean;
+  /** Vindo do "Ver todas" de um andaime: mostra o histórico completo dele. */
+  scaffoldScope?: ScaffoldScope | null;
 }) {
   const [search, setSearch] = useState("");
   const [resultFilter, setResultFilter] = useState<string[]>([]);
@@ -98,9 +105,14 @@ export function InspecoesClient({
   // Só a liberação vigente (mais recente) de cada andaime aparece na tela;
   // as anteriores continuam no histórico do andaime. O agrupamento vem antes
   // dos filtros: "Reprovado" mostra só andaimes cuja situação ATUAL é reprovada.
+  // Exceção: aberto pelo "Ver todas" de um andaime, mostra todas as inspeções
+  // daquele andaime (o histórico completo), não só a última.
   const visibleBase = useMemo(
-    () => latestInspectionPerScaffold(inspections),
-    [inspections],
+    () =>
+      scaffoldScope
+        ? inspections.filter((i) => i.scaffold_id === scaffoldScope.id)
+        : latestInspectionPerScaffold(inspections),
+    [inspections, scaffoldScope],
   );
   const inspectorOptions = useMemo(
     () =>
@@ -200,10 +212,20 @@ export function InspecoesClient({
           <p
             className={`mt-0.5 ${typography.sectionDescription} text-muted-foreground`}
           >
-            {visibleBase.length}{" "}
-            {visibleBase.length === 1 ? "andaime inspecionado" : "andaimes inspecionados"}{" "}
-            · última liberação de cada um ({inspections.length} inspeções no
-            histórico)
+            {scaffoldScope ? (
+              <>
+                {visibleBase.length}{" "}
+                {visibleBase.length === 1 ? "inspeção" : "inspeções"} do andaime{" "}
+                {scaffoldScope.code} · histórico completo
+              </>
+            ) : (
+              <>
+                {visibleBase.length}{" "}
+                {visibleBase.length === 1 ? "andaime inspecionado" : "andaimes inspecionados"}{" "}
+                · última liberação de cada um ({inspections.length} inspeções no
+                histórico)
+              </>
+            )}
           </p>
         </div>
         {canCreateInspection && (
@@ -221,6 +243,14 @@ export function InspecoesClient({
         label="inspeções"
         lastCachedAt={lastCachedAt}
       />
+
+      {scaffoldScope && (
+        <ScaffoldScopeNotice
+          scope={scaffoldScope}
+          description="Mostrando todas as inspeções do andaime"
+          clearHref="/inspecoes"
+        />
+      )}
 
       <MobileFilterPanel
         description="Busque e refine o histórico de inspeções."
