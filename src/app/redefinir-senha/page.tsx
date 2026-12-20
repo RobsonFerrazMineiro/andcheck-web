@@ -20,7 +20,7 @@ export default async function ResetPasswordPage({
       {valid ? (
         <ResetPasswordForm token={token} />
       ) : (
-        <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+        <div className="border-t border-border pt-5">
           <h2 className="text-lg font-semibold">Link inválido</h2>
           <p className="mt-2 text-sm text-muted-foreground">
             Este link expirou ou já foi usado. Os links valem por 1 hora e só

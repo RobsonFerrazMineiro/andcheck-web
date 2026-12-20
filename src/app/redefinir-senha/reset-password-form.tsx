@@ -29,7 +29,7 @@ export function ResetPasswordForm({ token }: { token: string }) {
   }
 
   return (
-    <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+    <div className="border-t border-border pt-5">
       <h2 className="text-lg font-semibold">Criar senha nova</h2>
       <form onSubmit={handleSubmit} noValidate className="mt-4 flex flex-col gap-4">
         <input type="hidden" name="token" value={token} />

@@ -21,7 +21,7 @@ export function ForgotPasswordForm() {
   );
 
   return (
-    <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
+    <div className="border-t border-border pt-5">
       <h2 className="text-lg font-semibold">Esqueci minha senha</h2>
       {state.status === "sent" ? (
         <div className="mt-4 space-y-4">

@@ -54,8 +54,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-      <h2 className="text-lg font-semibold mb-5">Entrar na plataforma</h2>
+    <div>
       {passwordWasReset && !error ? (
         <p
           role="status"
