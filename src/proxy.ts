@@ -1,4 +1,10 @@
 import { auth } from "@/auth";
+import {
+  acceptsMobileBearer,
+  cookieHeaderWithSessionToken,
+  readBearerToken,
+  sessionCookieName,
+} from "@/lib/mobile/auth-token";
 import { checkRequestRateLimit, rateLimitResponse } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
@@ -33,6 +39,35 @@ export default auth((req) => {
     if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
   }
 
+  // Login do app: limite por IP além do bloqueio por conta.
+  if (pathname === "/api/mobile/login" && req.method === "POST") {
+    const limit = checkRequestRateLimit(req, {
+      key: "mobile-login",
+      limit: 20,
+      windowMs: 15 * 60 * 1_000,
+    });
+    if (!limit.allowed) return rateLimitResponse(limit.retryAfter);
+  }
+
+  // App (Android/iOS): o token vem em "Authorization: Bearer" e vira o cookie
+  // de sessão, para as rotas validarem login e permissões como no site.
+  // Sem token válido a própria rota responde 401 (não há redirecionamento).
+  if (acceptsMobileBearer(pathname)) {
+    const token = readBearerToken(req.headers);
+    if (token) {
+      const headers = new Headers(req.headers);
+      headers.set(
+        "cookie",
+        cookieHeaderWithSessionToken(
+          req.headers.get("cookie"),
+          sessionCookieName(req.nextUrl.protocol),
+          token,
+        ),
+      );
+      return NextResponse.next({ request: { headers } });
+    }
+  }
+
   if (pathname.startsWith("/qr")) {
     const limit = checkRequestRateLimit(req, {
       key: "qr-public",
@@ -49,6 +84,8 @@ export default auth((req) => {
     "/redefinir-senha",
     "/api/auth",
     "/api/connectivity",
+    // Rotas do app: validam o token e respondem 401 por conta própria.
+    "/api/mobile/",
     // Protegida pelo segredo do cron, não pela sessão.
     "/api/notifications/daily-check",
     "/qr",

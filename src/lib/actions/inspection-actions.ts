@@ -42,6 +42,11 @@ import {
 } from "@prisma/client";
 import { resolveInspectionSignaturePolicyForScaffold } from "./signature-policy-actions";
 import { createNotification } from "@/lib/notifications/service";
+import {
+  normalizeSignatureRequirement,
+  OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES,
+  signatureRoleMatchesRequirement,
+} from "@/lib/signature-requirements";
 
 const NON_CONFORMING_CHECKLIST_VALUES = new Set(["CL_FAIL", "CL_WARN"]);
 const CHECKLIST_VALUES = Object.values(ChecklistValue);
@@ -51,35 +56,6 @@ const MAX_INLINE_IMAGE_DATA_LENGTH = 1_500_000;
 const RELEASE_FLOW_DIAGNOSTICS_ENABLED =
   process.env.NODE_ENV === "development" ||
   process.env.RELEASE_FLOW_DIAGNOSTICS === "true";
-
-const SIGNATURE_REQUIREMENT_ELIGIBLE_ROLES: Record<string, string[]> = {
-  SUPERVISOR_ENCARREGADO: [
-    "SUPERVISOR",
-    "ENCARREGADO",
-    "SUPERVISOR_ENCARREGADO",
-  ],
-  HSE_AUTORIZADO: ["HSE_EMPRESA", "HSE_GERENCIADORA", "HSE_HYDRO"],
-};
-
-const OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES = new Set([
-  "SUPER_ADMIN",
-  "HSE_GERENCIADORA",
-  "HSE_HYDRO",
-]);
-
-function normalizeSignatureRequirement(code: string) {
-  if (code === "HSE_EMPRESA") return "HSE_AUTORIZADO";
-  return code;
-}
-
-function signatureRoleMatchesRequirement(roleCode: string, requirementCode: string) {
-  if (roleCode === requirementCode) return true;
-  const eligibleRoles =
-    SIGNATURE_REQUIREMENT_ELIGIBLE_ROLES[
-      normalizeSignatureRequirement(requirementCode)
-    ];
-  return eligibleRoles?.includes(roleCode) ?? false;
-}
 
 function friendlySignerRoleName(roleCode?: string) {
   const labels: Record<string, string> = {

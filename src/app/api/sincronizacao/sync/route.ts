@@ -425,6 +425,24 @@ async function logOfflineSyncEvent({
   });
 }
 
+async function findAlreadySyncedItem(queueId: string) {
+  const log = await prisma.auditLog
+    .findFirst({
+      where: {
+        entityType: AuditEntityType.SETTINGS,
+        entityId: queueId,
+        newValue: { path: ["status"], equals: "synced" },
+      },
+      select: { newValue: true },
+    })
+    .catch(() => null);
+  if (!log) return null;
+  const value = log.newValue as { serverId?: unknown } | null;
+  return {
+    serverId: typeof value?.serverId === "string" ? value.serverId : undefined,
+  };
+}
+
 async function syncedResponse(
   item: SyncQueueItem,
   access: SyncAccess,
@@ -486,6 +504,18 @@ export async function POST(request: Request) {
       { error: "Item de sincronização inválido." },
       { status: 400 },
     );
+  }
+
+  // Reenvio do mesmo item (resposta perdida no caminho, comum no celular):
+  // devolve o resultado já gravado em vez de criar de novo.
+  const alreadySynced = await findAlreadySyncedItem(payload.id);
+  if (alreadySynced) {
+    return Response.json({
+      id: payload.id,
+      status: "synced",
+      serverId: alreadySynced.serverId,
+      duplicate: true,
+    });
   }
 
   if (payload.action === "inspection.create") {

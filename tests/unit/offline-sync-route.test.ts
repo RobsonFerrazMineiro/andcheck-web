@@ -5,6 +5,7 @@ import { POST } from "@/app/api/sincronizacao/sync/route";
 
 const mocks = vi.hoisted(() => ({
   addNonConformityComment: vi.fn(),
+  auditLogFindFirst: vi.fn(),
   addNonConformityItemEvidence: vi.fn(),
   addScaffoldDocument: vi.fn(),
   completeAssembly: vi.fn(),
@@ -66,6 +67,9 @@ vi.mock("@/lib/file-storage", () => ({
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    auditLog: {
+      findFirst: mocks.auditLogFindFirst,
+    },
     scaffold: {
       findUnique: mocks.scaffoldFindUnique,
     },
@@ -116,6 +120,7 @@ describe("sync route", () => {
       workspaceId: "workspace-1",
       roleCode: "ADMIN",
     });
+    mocks.auditLogFindFirst.mockResolvedValue(null);
     mocks.createInspection.mockResolvedValue({ id: "inspection-1" });
     mocks.createScaffold.mockResolvedValue({ id: "scaffold-1" });
     mocks.completeAssembly.mockResolvedValue({ id: "scaffold-1" });
@@ -155,6 +160,30 @@ describe("sync route", () => {
       }),
     );
     expect(mocks.createAuditLog).toHaveBeenCalled();
+  });
+
+  it("returns the saved result when the same item is sent again", async () => {
+    mocks.auditLogFindFirst.mockResolvedValue({
+      newValue: { status: "synced", serverId: "inspection-9" },
+    });
+
+    const response = await postSync(
+      queueItem("inspection.create", {
+        scaffold_id: "scaffold-1",
+        scaffold_code: "AND-001",
+        inspector_name: "Inspetor",
+        result: "aprovado",
+        validity_days: 7,
+        checklist: [],
+      }),
+    );
+
+    await expect(response.json()).resolves.toMatchObject({
+      status: "synced",
+      serverId: "inspection-9",
+      duplicate: true,
+    });
+    expect(mocks.createInspection).not.toHaveBeenCalled();
   });
 
   it("syncs an offline scaffold creation", async () => {

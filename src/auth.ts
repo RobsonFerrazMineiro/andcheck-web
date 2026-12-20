@@ -1,13 +1,9 @@
 import { DEFAULT_COMPANY_ID, DEFAULT_WORKSPACE_ID } from "@/lib/multi-company";
 import { resolveAuditRequestContext } from "@/lib/audit-context";
-import { isLoginLocked, recordFailedLogin } from "@/lib/login-attempts";
-import {
-  createSessionKey,
-  LEGACY_TEMPORARY_PASSWORD,
-} from "@/lib/password-security";
+import { verifyCredentials } from "@/lib/credentials";
+import { createSessionKey } from "@/lib/password-security";
 import { prisma } from "@/lib/prisma";
 import { AuditAction, AuditEntityType } from "@prisma/client";
-import bcrypt from "bcryptjs";
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 
@@ -30,48 +26,17 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         password: { label: "Senha", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-        const email = String(credentials.email).trim().toLowerCase();
-        const password = String(credentials.password);
-        if (email.length > 254 || password.length > 256) return null;
-
-        const user = await prisma.user.findUnique({
-          where: { email },
-        });
-
-        if (!user || !user.is_active) return null;
-
-        // Depois de várias senhas erradas, a conta fica bloqueada por 15 min,
-        // mesmo que a próxima senha esteja certa.
-        if (await isLoginLocked(user.id)) return null;
-
-        const valid = await bcrypt.compare(password, user.password_hash);
-        if (!valid) {
-          const requestContext = await resolveAuditRequestContext().catch(
-            () => null,
-          );
-          await recordFailedLogin(user, requestContext ?? {});
-          return null;
-        }
-
-        // A senha fixa antiga é pública: quem ainda entra com ela é levado a
-        // criar uma senha nova antes de usar o sistema.
-        if (password === LEGACY_TEMPORARY_PASSWORD && !user.must_change_password) {
-          await prisma.user
-            .update({
-              where: { id: user.id },
-              data: { must_change_password: true },
-            })
-            .catch((error: unknown) => {
-              console.error("Falha ao marcar troca de senha obrigatória:", error);
-            });
-        }
+        const user = await verifyCredentials(
+          credentials?.email,
+          credentials?.password,
+        );
+        if (!user) return null;
 
         return {
           id: user.id,
           name: user.name,
           email: user.email,
-          role: user.role,
+          role: user.role ?? undefined,
           companyId: user.companyId,
           workspaceId: user.workspaceId,
         };
