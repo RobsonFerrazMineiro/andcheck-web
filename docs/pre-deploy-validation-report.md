@@ -146,7 +146,7 @@ Zoom:
 - Sem homologacao em HTTPS real, comportamento de service worker e PWA ainda nao esta definitivamente aprovado.
 - Suite E2E completa pode falhar se `NEXTAUTH_URL`/`AUTH_URL` nao estiverem alinhados com o origin testado.
 - Em producao, nao definir `E2E_DISABLE_AUTH_RATE_LIMIT=1`; essa flag e exclusiva para ambiente automatizado.
-- O seed de `admin@andcheck.com` usa `update: {}`; nesta auditoria a senha conferiu, mas em outros ambientes rodar o seed nao restaura `andcheck@2025` se o usuario ja existir.
+- O seed de `admin@andcheck.com.br` usa `update: {}`; nesta auditoria a senha conferiu, mas em outros ambientes rodar o seed nao restaura `andcheck@2025` se o usuario ja existir.
 - Notificacoes por e-mail nao estao aprovadas para producao ate configurar e validar o provedor real.
 
 ## Ambiente De Producao

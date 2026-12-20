@@ -61,7 +61,7 @@ describe("notification service email flow", () => {
     vi.clearAllMocks();
     process.env.EMAIL_PROVIDER = "mock";
     process.env.EMAIL_NOTIFICATIONS_ENABLED = "true";
-    process.env.NEXT_PUBLIC_APP_URL = "https://app.andcheck.com";
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.andcheck.com.br";
     prismaMocks.transaction.mockImplementation(async (operations: Promise<unknown>[]) =>
       Promise.all(operations),
     );
@@ -81,7 +81,7 @@ describe("notification service email flow", () => {
   it("respects disabled email preference and keeps only internal delivery", async () => {
     const { createNotification } = await import("@/lib/notifications/service");
     prismaMocks.userFindMany.mockResolvedValue([
-      activeUser("user-1", "admin@andcheck.com", ["ADMIN_EMPRESA"]),
+      activeUser("user-1", "admin@andcheck.com.br", ["ADMIN_EMPRESA"]),
     ]);
     prismaMocks.notificationPreferenceFindUnique.mockResolvedValue({
       internal: true,
@@ -113,7 +113,7 @@ describe("notification service email flow", () => {
   it("keeps email channel when the user preference enables it", async () => {
     const { createNotification } = await import("@/lib/notifications/service");
     prismaMocks.userFindMany.mockResolvedValue([
-      activeUser("user-1", "admin@andcheck.com", ["ADMIN_EMPRESA"]),
+      activeUser("user-1", "admin@andcheck.com.br", ["ADMIN_EMPRESA"]),
     ]);
     prismaMocks.notificationPreferenceFindUnique.mockResolvedValue({
       internal: true,
@@ -211,7 +211,7 @@ describe("notification service email flow", () => {
   it("uses the recipient company when reading notification preferences", async () => {
     const { createNotification } = await import("@/lib/notifications/service");
     prismaMocks.userFindMany.mockResolvedValue([
-      activeUser("user-1", "manager@andcheck.com", ["HSE_GERENCIADORA"], {
+      activeUser("user-1", "manager@andcheck.com.br", ["HSE_GERENCIADORA"], {
         companyId: "company-manager",
       }),
     ]);
@@ -251,8 +251,8 @@ describe("notification service email flow", () => {
   it("continues delivering to other recipients after an unexpected email failure", async () => {
     const { createNotification } = await import("@/lib/notifications/service");
     prismaMocks.userFindMany.mockResolvedValue([
-      activeUser("user-1", "admin-1@andcheck.com", ["ADMIN_EMPRESA"]),
-      activeUser("user-2", "admin-2@andcheck.com", ["ADMIN_EMPRESA"]),
+      activeUser("user-1", "admin-1@andcheck.com.br", ["ADMIN_EMPRESA"]),
+      activeUser("user-2", "admin-2@andcheck.com.br", ["ADMIN_EMPRESA"]),
     ]);
     prismaMocks.notificationPreferenceFindUnique.mockResolvedValue({
       internal: true,
@@ -303,7 +303,7 @@ describe("notification service email flow", () => {
   it("defers the email when asked and returns the recipient for the digest", async () => {
     const { createNotification } = await import("@/lib/notifications/service");
     prismaMocks.userFindMany.mockResolvedValue([
-      activeUser("user-1", "admin@andcheck.com", ["ADMIN_EMPRESA"]),
+      activeUser("user-1", "admin@andcheck.com.br", ["ADMIN_EMPRESA"]),
     ]);
     prismaMocks.notificationPreferenceFindUnique.mockResolvedValue({
       internal: true,
@@ -327,7 +327,7 @@ describe("notification service email flow", () => {
 
     expect(prismaMocks.emailDeliveryLogCreate).not.toHaveBeenCalled();
     expect(created[0]?.deferredEmailTo).toEqual(
-      expect.objectContaining({ email: "admin@andcheck.com" }),
+      expect.objectContaining({ email: "admin@andcheck.com.br" }),
     );
   });
 
@@ -342,7 +342,7 @@ describe("notification service email flow", () => {
     prismaMocks.notificationUpdateMany.mockResolvedValue({ count: 2 });
 
     const result = await sendNotificationDigestEmail(
-      { name: "Admin", email: "admin@andcheck.com" },
+      { name: "Admin", email: "admin@andcheck.com.br" },
       [
         notificationRecord(),
         notificationRecord({
@@ -375,14 +375,14 @@ describe("notification service email flow", () => {
 
     await sendNotificationEmail(notificationRecord(), {
       name: "Admin",
-      email: "admin@andcheck.com",
+      email: "admin@andcheck.com.br",
     });
 
     expect(prismaMocks.emailDeliveryLogCreate).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           notificationId: "notification-1",
-          recipientEmail: "admin@andcheck.com",
+          recipientEmail: "admin@andcheck.com.br",
           status: "PENDING",
         }),
       }),
@@ -413,7 +413,7 @@ describe("notification service email flow", () => {
     delete process.env.RESEND_API_KEY;
     const { sendNotificationEmail } = await import("@/lib/notifications/service");
 
-    await sendNotificationEmail(notificationRecord(), "admin@andcheck.com");
+    await sendNotificationEmail(notificationRecord(), "admin@andcheck.com.br");
 
     expect(prismaMocks.emailDeliveryLogUpdate).toHaveBeenCalledWith(
       expect.objectContaining({

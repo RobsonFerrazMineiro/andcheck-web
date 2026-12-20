@@ -59,7 +59,7 @@ describe("notification email providers", () => {
 
     await expect(
       provider.send({
-        to: "admin@andcheck.com",
+        to: "admin@andcheck.com.br",
         subject: "Alerta",
         html: "<p>Alerta</p>",
         text: "Alerta",
@@ -72,7 +72,7 @@ describe("notification email providers", () => {
 
     expect(send).toHaveBeenCalledWith({
       from: "AndCheck <notificacoes@example.com>",
-      to: "admin@andcheck.com",
+      to: "admin@andcheck.com.br",
       subject: "Alerta",
       html: "<p>Alerta</p>",
       text: "Alerta",
@@ -92,7 +92,7 @@ describe("notification email providers", () => {
     });
 
     const result = await provider.send({
-      to: "admin@andcheck.com",
+      to: "admin@andcheck.com.br",
       subject: "Alerta",
       html: "<p>Alerta</p>",
       text: "Alerta",
@@ -113,7 +113,7 @@ describe("notification email template", () => {
   });
 
   it("renders corporate HTML, text and contextual action data", () => {
-    process.env.NEXT_PUBLIC_APP_URL = "https://app.andcheck.com";
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.andcheck.com.br";
 
     const email = buildNotificationEmail({
       title: "Andaime AND-001 vencido",
@@ -145,7 +145,7 @@ describe("notification email template", () => {
     expect(email.html).toContain("Liberado");
     expect(email.html).not.toContain(">liberado<");
     expect(email.html).toContain("Visualizar andaime");
-    expect(email.html).toContain("https://app.andcheck.com/andaimes/scaffold-1");
+    expect(email.html).toContain("https://app.andcheck.com.br/andaimes/scaffold-1");
     expect(email.html).toContain("/perfil/notificacoes");
     expect(email.html).toContain("AndCheck Enterprise");
     expect(email.text).toContain("O andaime AND-001 está vencido.");
@@ -159,13 +159,13 @@ describe("notification email template", () => {
       severity: "INFO",
       notificationType: "INSPECTION_COMPLETED",
       occurredAt: new Date("2026-07-25T12:00:00.000Z"),
-      appBaseUrl: "https://app.andcheck.com",
+      appBaseUrl: "https://app.andcheck.com.br",
     });
 
     expect(email.html).not.toContain("undefined");
     expect(email.html).not.toContain("null");
     expect(email.html).not.toContain("TAG/Entidade");
-    expect(email.actionUrl).toBe("https://app.andcheck.com/notificacoes");
+    expect(email.actionUrl).toBe("https://app.andcheck.com.br/notificacoes");
     expect(email.actionLabel).toBe("Abrir no AndCheck");
   });
 
@@ -182,7 +182,7 @@ describe("notification email template", () => {
         status: "aprovado",
       },
       occurredAt: new Date("2026-07-25T12:00:00.000Z"),
-      appBaseUrl: "https://app.andcheck.com",
+      appBaseUrl: "https://app.andcheck.com.br",
     });
 
     expect(email.subject).toBe("[AndCheck] Inspeção aprovada: AND-001");

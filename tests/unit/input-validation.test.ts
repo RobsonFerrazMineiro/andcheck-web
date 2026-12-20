@@ -20,7 +20,7 @@ describe("input-validation", () => {
   it("validates ids and emails", () => {
     expect(requiredId("abc_123", "Registro")).toBe("abc_123");
     expect(optionalId("none", "Responsavel")).toBeNull();
-    expect(requiredEmail(" ADMIN@ANDCHECK.COM ")).toBe("admin@andcheck.com");
+    expect(requiredEmail(" ADMIN@ANDCHECK.COM.BR ")).toBe("admin@andcheck.com.br");
     expect(() => requiredId("abc/123", "Registro")).toThrow(
       "Registro inválido.",
     );
