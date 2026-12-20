@@ -9,7 +9,10 @@ const targetUrl =
   process.env.LIGHTHOUSE_URL ?? "http://localhost:3000/dashboard";
 const baseUrl = new URL(targetUrl).origin;
 const email = process.env.E2E_EMAIL ?? "admin@andcheck.com.br";
-const password = process.env.E2E_PASSWORD ?? "andcheck@2025";
+const password = process.env.E2E_PASSWORD;
+if (!password) {
+  throw new Error("Defina a variável de ambiente E2E_PASSWORD para rodar o Lighthouse autenticado.");
+}
 const port = Number(process.env.LIGHTHOUSE_PORT ?? "9222");
 const reportDir = path.resolve("reports", "lighthouse");
 

@@ -113,10 +113,23 @@ async function seedSignaturePolicies() {
   }
 }
 
+function requiredEnv(name) {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(
+      `Defina a variável de ambiente ${name} antes de rodar o seed (a senha não fica no repositório).`,
+    );
+  }
+  return value;
+}
+
 async function main() {
+  const adminPassword = requiredEnv("SEED_ADMIN_PASSWORD");
+  const inspectorPassword =
+    process.env.SEED_INSPECTOR_PASSWORD || adminPassword;
   const { roles, permissions } = await seedRbac();
   await seedSignaturePolicies();
-  const hash = await bcrypt.hash("andcheck@2025", 12);
+  const hash = await bcrypt.hash(adminPassword, 12);
 
   const admin = await prisma.user.upsert({
     where: { email: "admin@andcheck.com.br" },
@@ -137,7 +150,7 @@ async function main() {
     create: {
       name: "Joao Inspetor",
       email: "inspetor@andcheck.com.br",
-      password_hash: await bcrypt.hash("inspetor@2025", 12),
+      password_hash: await bcrypt.hash(inspectorPassword, 12),
       role: "inspector",
       companyId: DEFAULT_COMPANY_ID,
       workspaceId: DEFAULT_WORKSPACE_ID,
@@ -226,13 +239,13 @@ async function main() {
   console.log(`   ${roles.size} perfis`);
   console.log(`   ${permissions.size} permissoes`);
   console.log(`   ${signaturePolicyData.policies.length} politica(s) de assinatura`);
-  console.log("Usuarios criados:");
-  console.log("   admin@andcheck.com.br / andcheck@2025");
-  console.log("   inspetor@andcheck.com.br / inspetor@2025");
-  console.log("   super.admin@andcheck.com.br / andcheck@2025");
-  console.log("   hse.hydro@andcheck.com.br / andcheck@2025");
-  console.log("   admin.kw@andcheck.com.br / andcheck@2025");
-  console.log("   admin.montisol@andcheck.com.br / andcheck@2025");
+  console.log("Usuarios criados (senha = SEED_ADMIN_PASSWORD; inspetor = SEED_INSPECTOR_PASSWORD, se definida):");
+  console.log("   admin@andcheck.com.br");
+  console.log("   inspetor@andcheck.com.br");
+  console.log("   super.admin@andcheck.com.br");
+  console.log("   hse.hydro@andcheck.com.br");
+  console.log("   admin.kw@andcheck.com.br");
+  console.log("   admin.montisol@andcheck.com.br");
 }
 
 main()

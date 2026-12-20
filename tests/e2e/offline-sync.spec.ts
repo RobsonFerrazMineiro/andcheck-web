@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
+import { requiredEnv } from "./credentials";
 
 const email = process.env.E2E_EMAIL ?? "admin@andcheck.com.br";
-const password = process.env.E2E_PASSWORD ?? "andcheck@2025";
+const password = requiredEnv("E2E_PASSWORD");
 
 async function login(page: Page) {
   await page.goto("/login");
