@@ -28,6 +28,8 @@ export type MobileScaffoldSummary = {
   companyName: string | null;
   inspectionCount: number;
   lastInspectionAt: string | null;
+  /** última inspeção ou, sem inspeção, o cadastro: ordena a lista como no site */
+  lastActivityAt: string | null;
 };
 
 export function toScaffoldSummary(scaffold: {
@@ -40,6 +42,7 @@ export function toScaffoldSummary(scaffold: {
   area: string;
   validity_date?: DateLike;
   tenantCompany?: { name: string } | null;
+  created_at?: DateLike;
   _count?: { inspections: number };
   inspections?: { date: DateLike }[];
 }): MobileScaffoldSummary {
@@ -57,6 +60,7 @@ export function toScaffoldSummary(scaffold: {
     companyName: scaffold.tenantCompany?.name ?? null,
     inspectionCount: scaffold._count?.inspections ?? 0,
     lastInspectionAt: iso(scaffold.inspections?.[0]?.date),
+    lastActivityAt: iso(scaffold.inspections?.[0]?.date) ?? iso(scaffold.created_at),
   };
 }
 

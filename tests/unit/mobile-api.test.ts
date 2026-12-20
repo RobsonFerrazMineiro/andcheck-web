@@ -115,6 +115,7 @@ describe("painel do app", () => {
     companyName: null,
     inspectionCount: 0,
     lastInspectionAt: null,
+    lastActivityAt: null,
   };
 
   it("conta por status e lista os que vencem em até 3 dias", () => {
@@ -166,5 +167,14 @@ describe("toInspectionSummary", () => {
       signatureCount: 1,
       companyName: "Hydro",
     });
+  });
+});
+
+describe("toScaffoldSummary lastActivityAt", () => {
+  it("usa a última inspeção ou, sem ela, o cadastro", async () => {
+    const { toScaffoldSummary } = await import("@/lib/mobile/dto");
+    const base = { id: "s", code: "AND-26-00001", tag: "AND-26-00001", type: "tubular", status: "liberado", location: "", area: "", created_at: new Date("2026-01-01T00:00:00Z") };
+    expect(toScaffoldSummary(base).lastActivityAt).toBe("2026-01-01T00:00:00.000Z");
+    expect(toScaffoldSummary({ ...base, inspections: [{ date: new Date("2026-12-01T00:00:00Z") }] }).lastActivityAt).toBe("2026-12-01T00:00:00.000Z");
   });
 });
