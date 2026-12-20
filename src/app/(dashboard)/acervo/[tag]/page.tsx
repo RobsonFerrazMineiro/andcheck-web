@@ -198,7 +198,7 @@ function stripOperationalNoise(value: string) {
   return value
     .replace(/\bcm[a-z0-9]{18,}\b/gi, "")
     .replace(/\bNC-\d{4}-\d{4}\b/gi, "NC")
-    .replace(/\bAND-\d{4}-\d{4}\b/gi, "andaime")
+    .replace(/\bAND-(?:\d{4}-\d{4}|\d{2}-\d{5})\b/gi, "andaime")
     .replace(/\s+/g, " ")
     .replace(/\s+\./g, ".")
     .trim()

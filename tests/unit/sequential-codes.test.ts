@@ -29,18 +29,18 @@ describe("sequential code generators", () => {
   it("starts scaffold tag sequence at the current year", async () => {
     prismaMocks.scaffoldFindFirst.mockResolvedValue(null);
 
-    await expect(generateNextScaffoldTag()).resolves.toBe("AND-2026-0001");
+    await expect(generateNextScaffoldTag()).resolves.toBe("AND-26-00001");
     expect(prismaMocks.scaffoldFindFirst).toHaveBeenCalledWith({
-      where: { code: { startsWith: "AND-2026-" } },
+      where: { code: { startsWith: "AND-26-" } },
       orderBy: { code: "desc" },
       select: { code: true },
     });
   });
 
   it("increments scaffold tag sequence from the latest code", async () => {
-    prismaMocks.scaffoldFindFirst.mockResolvedValue({ code: "AND-2026-0042" });
+    prismaMocks.scaffoldFindFirst.mockResolvedValue({ code: "AND-26-00042" });
 
-    await expect(generateNextScaffoldTag()).resolves.toBe("AND-2026-0043");
+    await expect(generateNextScaffoldTag()).resolves.toBe("AND-26-00043");
   });
 
   it("starts non-conformity code sequence at the current year", async () => {

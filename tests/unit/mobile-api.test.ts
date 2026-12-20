@@ -138,3 +138,33 @@ describe("painel do app", () => {
     expect(result.expiringSoon.map((item) => item.id)).toEqual(["b", "a"]);
   });
 });
+
+describe("toInspectionSummary", () => {
+  it("calcula validade, vencida e itens não conformes", async () => {
+    const { toInspectionSummary } = await import("@/lib/mobile/dto");
+    const summary = toInspectionSummary(
+      {
+        id: "i1",
+        scaffold_id: "s1",
+        scaffold_code: "AND-26-00001",
+        date: new Date("2026-12-01T12:00:00Z"),
+        inspector_name: "Ana",
+        result: "aprovado",
+        validity_days: 7,
+        photos: ["a", "b"],
+        scaffold: { code: "AND-26-00001", location: "Torre", area: "Clarificação", tenantCompany: { name: "Hydro" } },
+        _count: { checklist: 2, signatures: 1 },
+      },
+      new Date("2026-12-20T12:00:00Z"),
+    );
+    expect(summary).toMatchObject({
+      scaffoldCode: "AND-26-00001",
+      validUntil: "2026-12-08T12:00:00.000Z",
+      status: "vencido",
+      nonConformingItems: 2,
+      photoCount: 2,
+      signatureCount: 1,
+      companyName: "Hydro",
+    });
+  });
+});

@@ -165,3 +165,70 @@ export function buildMobileDashboard(
     expiringSoon: expiringSoon.slice(0, 10),
   };
 }
+
+export type MobileInspectionSummary = {
+  id: string;
+  scaffoldId: string;
+  scaffoldCode: string;
+  location: string;
+  area: string;
+  companyName: string | null;
+  date: string | null;
+  inspectorName: string;
+  result: string;
+  resultLabel: string;
+  status: string;
+  statusLabel: string;
+  validityDays: number;
+  validUntil: string | null;
+  nonConformingItems: number;
+  photoCount: number;
+  signatureCount: number;
+};
+
+export function toInspectionSummary(
+  inspection: {
+    id: string;
+    scaffold_id: string;
+    scaffold_code: string;
+    date: DateLike;
+    inspector_name: string;
+    result: string;
+    validity_days: number;
+    photos?: string[];
+    scaffold?: { code: string; location: string; area: string; tenantCompany?: { name: string } | null } | null;
+    _count?: { checklist?: number; signatures?: number };
+  },
+  now: Date = new Date(),
+): MobileInspectionSummary {
+  const date = inspection.date ? (inspection.date instanceof Date ? inspection.date : new Date(inspection.date)) : null;
+  const status = date
+    ? getEffectiveInspectionStatus(inspection.result, date, inspection.validity_days, now)
+    : inspection.result;
+  const validUntil =
+    date && inspection.result !== "reprovado" && inspection.validity_days > 0
+      ? new Date(date.getTime() + inspection.validity_days * DAY_MS).toISOString()
+      : null;
+  return {
+    id: inspection.id,
+    scaffoldId: inspection.scaffold_id,
+    scaffoldCode: inspection.scaffold?.code ?? inspection.scaffold_code,
+    location: inspection.scaffold?.location ?? "",
+    area: inspection.scaffold?.area ?? "",
+    companyName: inspection.scaffold?.tenantCompany?.name ?? null,
+    date: iso(date),
+    inspectorName: inspection.inspector_name,
+    result: inspection.result,
+    resultLabel: getInspectionResultLabel(inspection.result),
+    status,
+    statusLabel:
+      status === inspection.result
+        ? getInspectionResultLabel(inspection.result)
+        : humanizeCode(status),
+    validityDays: inspection.validity_days,
+    validUntil,
+    nonConformingItems: inspection._count?.checklist ?? 0,
+    photoCount: inspection.photos?.length ?? 0,
+    signatureCount: inspection._count?.signatures ?? 0,
+  };
+}
