@@ -160,7 +160,7 @@ async function resolveScaffoldReferenceFields(
               },
             },
           },
-          select: { id: true, name: true },
+          select: { id: true, name: true, companyId: true },
         })
       : null,
   ]);
@@ -173,6 +173,13 @@ async function resolveScaffoldReferenceFields(
   }
   if (ids.responsibleUserId && !responsibleUser) {
     throw new Error("Responsavel tecnico invalido para este workspace.");
+  }
+  if (
+    mountingCompanyLink &&
+    responsibleUser &&
+    responsibleUser.companyId !== mountingCompanyLink.company.id
+  ) {
+    throw new Error("Responsável técnico deve ser da empresa montadora escolhida.");
   }
 
   return {

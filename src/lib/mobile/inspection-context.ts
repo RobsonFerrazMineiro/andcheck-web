@@ -7,6 +7,7 @@ import checklistTemplate from "@/lib/checklist-template";
 import { getDataScope } from "@/lib/data-scope";
 import { prisma } from "@/lib/prisma";
 import {
+  defaultSignerId,
   eligibleSignersForRequirement,
   normalizeSignatureRequirement,
   pickSignaturePolicy,
@@ -78,9 +79,21 @@ export async function getMobileInspectionContext(access: CurrentUserAccess) {
         label: string;
         minCount: number;
         signerIds: string[];
+        defaultSignerId: string | null;
       }[];
     } | null
   > = {};
+
+  const signersFor = (roleCode: string, scaffold: (typeof scaffolds)[number]) => {
+    const eligible = eligibleSignersForRequirement(signers, roleCode, scaffold, access);
+    return {
+      signerIds: eligible.map((signer) => signer.id),
+      defaultSignerId: defaultSignerId(eligible, {
+        responsibleUserId: scaffold.responsibleUserId,
+        currentUserId: access.userId,
+      }),
+    };
+  };
 
   for (const scaffold of scaffolds) {
     const policy = pickSignaturePolicy(policies, scaffold);
@@ -99,12 +112,7 @@ export async function getMobileInspectionContext(access: CurrentUserAccess) {
               ? "HSE autorizado"
               : (requirement.label ?? requirement.role.name),
           minCount: requirement.min_count,
-          signerIds: eligibleSignersForRequirement(
-            signers,
-            requirement.role_code,
-            scaffold,
-            access,
-          ).map((signer) => signer.id),
+          ...signersFor(requirement.role_code, scaffold),
         })),
     };
   }

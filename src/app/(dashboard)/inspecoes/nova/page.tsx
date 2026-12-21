@@ -27,10 +27,12 @@ type InspectionScaffoldOptionRecord = {
   location: string;
   area: string;
   companyId: string;
+  mountingCompanyId?: string | null;
   company: string | null;
   type: string;
   status: string;
   responsible: string;
+  responsibleUserId?: string | null;
   height: number;
   width: number | null;
   length: number | null;
@@ -165,10 +167,12 @@ export default async function NovaInspecaoPage({ searchParams }: Props) {
       location: s.location,
       area: s.area,
       companyId: s.companyId,
+      mountingCompanyId: s.mountingCompanyId ?? null,
       company: s.company,
       type: s.type,
       status: s.status,
       responsible: s.responsible,
+      responsibleUserId: s.responsibleUserId ?? null,
       height: s.height,
       width: s.width,
       length: s.length,

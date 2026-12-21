@@ -246,6 +246,11 @@ export default function NovoAndaimeForm({
     scaffold?.longitude ?? null,
   );
   const [saving, setSaving] = useState(false);
+  const responsibleOptions =
+    context?.responsibles.filter(
+      (responsible) =>
+        !form.mountingCompanyId || responsible.companyId === form.mountingCompanyId,
+    ) ?? [];
   const [savedOffline, setSavedOffline] = useState(false);
   const savingRef = useRef(false);
   const [suggestions, setSuggestions] = useState<ScaffoldFormPreferences>({});
@@ -646,10 +651,16 @@ export default function NovoAndaimeForm({
                     }}
                   >
                     <SelectTrigger className={control.selectMd}>
-                      <SelectValue placeholder="Selecione o responsável técnico" />
+                      <SelectValue
+                        placeholder={
+                          responsibleOptions.length
+                            ? "Selecione o responsável técnico"
+                            : "Nenhum encarregado da montadora escolhida"
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
-                      {context.responsibles.map((responsible) => (
+                      {responsibleOptions.map((responsible) => (
                         <SelectItem key={responsible.id} value={responsible.id}>
                           {responsible.name} - {responsible.tenantCompany.name}
                         </SelectItem>
@@ -686,11 +697,22 @@ export default function NovoAndaimeForm({
                       const company = context.mountingCompanies.find(
                         (item) => item.id === value,
                       );
-                      setForm((current) => ({
-                        ...current,
-                        mountingCompanyId: value,
-                        company: company?.name ?? current.company,
-                      }));
+                      setForm((current) => {
+                        // Responsável técnico precisa ser da montadora escolhida.
+                        const keepResponsible = context.responsibles.some(
+                          (item) =>
+                            item.id === current.responsibleUserId &&
+                            item.companyId === value,
+                        );
+                        return {
+                          ...current,
+                          mountingCompanyId: value,
+                          company: company?.name ?? current.company,
+                          ...(keepResponsible || !current.responsibleUserId
+                            ? {}
+                            : { responsibleUserId: "", responsible: "" }),
+                        };
+                      });
                     }}
                   >
                     <SelectTrigger className={control.selectMd}>

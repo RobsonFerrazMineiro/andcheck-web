@@ -85,10 +85,13 @@ type ScaffoldOption = {
   location: string;
   area: string;
   companyId: string;
+  /** empresa montadora escolhida no cadastro (assina como Supervisor/Encarregado) */
+  mountingCompanyId: string | null;
   company: string | null;
   type: string;
   status: string;
   responsible: string;
+  responsibleUserId: string | null;
   height: number;
   width: number | null;
   length: number | null;
@@ -192,12 +195,6 @@ const SIGNATURE_REQUIREMENT_ELIGIBLE_ROLES: Record<string, string[]> = {
   ],
   HSE_AUTORIZADO: ["HSE_EMPRESA", "HSE_GERENCIADORA", "HSE_HYDRO"],
 };
-
-const OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES = new Set([
-  "SUPER_ADMIN",
-  "HSE_GERENCIADORA",
-  "HSE_HYDRO",
-]);
 
 function normalizeSignatureRequirement(code: string) {
   if (code === "HSE_EMPRESA") return "HSE_AUTORIZADO";
@@ -576,9 +573,11 @@ export function NovaInspecaoForm({
 
   const isSupervisorRequirement =
     normalizedActiveSignatureRequirement === "SUPERVISOR_ENCARREGADO";
-  const canSwitchOperationalSignerCompany = currentUser.roleCodes.some((roleCode) =>
-    OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES.has(roleCode),
-  );
+  // Supervisor/Encarregado é sempre da montadora do andaime (sem montadora
+  // vinculada, vale a empresa do registro), para todos os perfis.
+  const scaffoldOperationalCompanyId = selectedScaffold
+    ? selectedScaffold.mountingCompanyId || selectedScaffold.companyId
+    : "";
   const currentUserMatchesSignatureRole =
     activeSignatureRoleCode.length > 0 &&
     currentUser.roleCodes.some((roleCode) =>
@@ -594,10 +593,9 @@ export function NovaInspecaoForm({
   const eligibleSignersForRequirement = eligibleSignersForRole.filter(
     (signer) => {
       if (isSupervisorRequirement) {
-        if (canSwitchOperationalSignerCompany) return true;
         return (
-          Boolean(selectedScaffold?.companyId) &&
-          signer.companyId === selectedScaffold?.companyId
+          Boolean(scaffoldOperationalCompanyId) &&
+          signer.companyId === scaffoldOperationalCompanyId
         );
       }
 
@@ -609,12 +607,10 @@ export function NovaInspecaoForm({
     },
   );
   const signerCompanyOptions =
-    isSupervisorRequirement &&
-    !canSwitchOperationalSignerCompany &&
-    selectedScaffold?.companyId
+    isSupervisorRequirement && selectedScaffold && scaffoldOperationalCompanyId
       ? [
           {
-            id: selectedScaffold.companyId,
+            id: scaffoldOperationalCompanyId,
             name: selectedScaffold.company ?? "Empresa montadora",
           },
         ]
@@ -631,9 +627,9 @@ export function NovaInspecaoForm({
         ).sort((a, b) => a.name.localeCompare(b.name));
   const defaultSupervisorCompanyId =
     isSupervisorRequirement &&
-    selectedScaffold?.companyId &&
-    signerCompanyOptions.some((company) => company.id === selectedScaffold.companyId)
-      ? selectedScaffold.companyId
+    scaffoldOperationalCompanyId &&
+    signerCompanyOptions.some((company) => company.id === scaffoldOperationalCompanyId)
+      ? scaffoldOperationalCompanyId
       : "";
   const effectiveSignerCompanyId =
     signerCompanyId &&
@@ -645,11 +641,16 @@ export function NovaInspecaoForm({
       eligibleSignersForRequirement.some((eligible) => eligible.id === signer.id) &&
       (!effectiveSignerCompanyId || signer.companyId === effectiveSignerCompanyId),
   );
+  // Já vem o responsável técnico do andaime, se puder assinar; senão quem está logado.
+  const preferredResponsibleSigner = filteredSignerOptions.find(
+    (signer) => signer.id === selectedScaffold?.responsibleUserId,
+  );
   const preferredCurrentSigner = filteredSignerOptions.find(
     (signer) => signer.id === currentUser.id,
   );
   const selectedSigner =
     filteredSignerOptions.find((signer) => signer.id === signerId) ??
+    preferredResponsibleSigner ??
     preferredCurrentSigner ??
     filteredSignerOptions[0] ??
     null;
@@ -1515,7 +1516,7 @@ export function NovaInspecaoForm({
               disabled={
                 !activeSignatureRoleCode ||
                 signerCompanyOptions.length === 0 ||
-                (isSupervisorRequirement && !canSwitchOperationalSignerCompany)
+                isSupervisorRequirement
               }
             >
               <SelectTrigger className={control.selectSm}>

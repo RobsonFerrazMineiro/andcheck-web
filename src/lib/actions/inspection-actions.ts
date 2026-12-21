@@ -45,7 +45,7 @@ import { createNotification } from "@/lib/notifications/service";
 import { getInspectionBlockReason } from "@/lib/scaffold-status";
 import {
   normalizeSignatureRequirement,
-  OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES,
+  operationalCompanyIdForScaffold,
   signatureRoleMatchesRequirement,
 } from "@/lib/signature-requirements";
 
@@ -745,19 +745,13 @@ export async function createInspection(data: {
         );
       }
 
-      const canSwitchOperationalSignerCompany = Boolean(
-        currentAccess?.roleCodes.some((roleCode) =>
-          OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES.has(roleCode),
-        ),
-      );
-
       if (
         normalizedRequirement === "SUPERVISOR_ENCARREGADO" &&
-        !canSwitchOperationalSignerCompany &&
-        signer.companyId !== oldScaffold?.companyId
+        oldScaffold &&
+        signer.companyId !== operationalCompanyIdForScaffold(oldScaffold)
       ) {
         throw new Error(
-          "Supervisor/Encarregado deve pertencer a empresa montadora do andaime.",
+          "Supervisor/Encarregado deve ser da empresa montadora do andaime.",
         );
       }
 

@@ -13,12 +13,17 @@ export const SIGNATURE_REQUIREMENT_ELIGIBLE_ROLES: Record<string, string[]> = {
   HSE_AUTORIZADO: ["HSE_EMPRESA", "HSE_GERENCIADORA", "HSE_HYDRO"],
 };
 
-/** Perfis que podem escolher Supervisor/Encarregado de outra empresa. */
-export const OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES = new Set([
-  "SUPER_ADMIN",
-  "HSE_GERENCIADORA",
-  "HSE_HYDRO",
-]);
+/**
+ * Empresa cujo Supervisor/Encarregado assina pelo andaime: a empresa
+ * montadora escolhida no cadastro. Andaimes antigos sem montadora vinculada
+ * continuam usando a empresa do registro.
+ */
+export function operationalCompanyIdForScaffold(scaffold: {
+  companyId: string;
+  mountingCompanyId?: string | null;
+}) {
+  return scaffold.mountingCompanyId || scaffold.companyId;
+}
 
 export function normalizeSignatureRequirement(code: string) {
   if (code === "HSE_EMPRESA") return "HSE_AUTORIZADO";
@@ -90,13 +95,11 @@ export type SignerCandidate = {
 export function eligibleSignersForRequirement<S extends SignerCandidate>(
   signers: S[],
   requirementCode: string,
-  scaffold: { companyId: string; workspaceId: string },
+  scaffold: { companyId: string; workspaceId: string; mountingCompanyId?: string | null },
   actor: { companyId: string; roleCodes: string[] },
 ): S[] {
   const normalized = normalizeSignatureRequirement(requirementCode);
-  const canSwitchOperationalCompany = actor.roleCodes.some((roleCode) =>
-    OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES.has(roleCode),
-  );
+  const operationalCompanyId = operationalCompanyIdForScaffold(scaffold);
   const actorIsScopedHse =
     !actor.roleCodes.includes("SUPER_ADMIN") &&
     actor.roleCodes.some((roleCode) =>
@@ -108,10 +111,10 @@ export function eligibleSignersForRequirement<S extends SignerCandidate>(
       return false;
     }
     if (signer.workspaceId !== scaffold.workspaceId) return false;
+    // Supervisor/Encarregado sempre da montadora do andaime, para todos os perfis.
     if (
       normalized === "SUPERVISOR_ENCARREGADO" &&
-      !canSwitchOperationalCompany &&
-      signer.companyId !== scaffold.companyId
+      signer.companyId !== operationalCompanyId
     ) {
       return false;
     }
@@ -124,4 +127,20 @@ export function eligibleSignersForRequirement<S extends SignerCandidate>(
     }
     return true;
   });
+}
+
+/**
+ * Quem já vem escolhido para assinar: o responsável técnico do andaime, se ele
+ * puder assinar; senão a pessoa logada; senão o primeiro da lista.
+ */
+export function defaultSignerId(
+  eligible: { id: string }[],
+  preferred: { responsibleUserId?: string | null; currentUserId?: string | null },
+) {
+  return (
+    eligible.find((signer) => signer.id === preferred.responsibleUserId)?.id ??
+    eligible.find((signer) => signer.id === preferred.currentUserId)?.id ??
+    eligible[0]?.id ??
+    null
+  );
 }
