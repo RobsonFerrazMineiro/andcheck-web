@@ -82,3 +82,16 @@ export function getInspectionBlockReason(status: string | null | undefined) {
   }
   return null;
 }
+
+/**
+ * Motivo pelo qual o andaime não pode ser desmontado, ou null se pode.
+ * Igual à ficha do site: interditado ou reprovado precisa ser tratado antes,
+ * e o que já foi desmontado não é desmontado de novo.
+ */
+export function getDismantleBlockReason(status: string | null | undefined) {
+  if (status === "interditado" || status === "reprovado") {
+    return "Andaime interditado ou reprovado não pode ser desmontado. Resolva a interdição ou a reprovação antes.";
+  }
+  if (status === "desmontado") return "Este andaime já foi desmontado.";
+  return null;
+}

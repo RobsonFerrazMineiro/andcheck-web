@@ -651,6 +651,16 @@ export async function createInspection(data: {
   const currentAccess = await getCurrentUserAccess();
   timer.mark("06 Load current access");
 
+  // O inspetor é sempre quem está logado (site e app), não o nome enviado.
+  const currentUserName = currentAccess
+    ? (
+        await prisma.user.findUnique({
+          where: { id: currentAccess.userId },
+          select: { name: true },
+        })
+      )?.name?.trim()
+    : undefined;
+
   const { checklist, signatures, ...inspectionData } = input;
   const calculatedResult = calculateInspectionResult(checklist);
   timer.mark("07 Calculate result", { result: calculatedResult });
@@ -829,6 +839,7 @@ export async function createInspection(data: {
     const createdInspection = await tx.inspection.create({
       data: {
         ...inspectionData,
+        inspector_name: currentUserName || inspectionData.inspector_name,
         companyId: oldScaffold?.companyId,
         workspaceId: oldScaffold?.workspaceId,
         result: calculatedResult,

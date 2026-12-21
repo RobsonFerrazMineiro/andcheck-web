@@ -15,7 +15,10 @@ import {
   logScaffoldStatusConsultation,
 } from "@/lib/audit";
 import { generateNextScaffoldTag } from "@/lib/scaffold-code";
-import { withEffectiveScaffoldStatus } from "@/lib/scaffold-status";
+import {
+  getDismantleBlockReason,
+  withEffectiveScaffoldStatus,
+} from "@/lib/scaffold-status";
 import {
   assertRecordInDataScope,
   dataScopeWhere,
@@ -898,6 +901,10 @@ export async function dismantleScaffold(
   const scope = await getDataScope();
   const oldScaffold = await prisma.scaffold.findUnique({ where: { id: scaffoldId } });
   assertRecordInDataScope(scope, oldScaffold);
+  const dismantleBlockReason = getDismantleBlockReason(oldScaffold?.status);
+  if (dismantleBlockReason) {
+    throw new Error(dismantleBlockReason);
+  }
   const scaffold = await prisma.scaffold.update({
     where: { id: scaffoldId },
     data: {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getEffectiveInspectionStatus,
   getEffectiveScaffoldStatus,
+  getDismantleBlockReason,
   getInspectionBlockReason,
   withEffectiveScaffoldStatus,
 } from "@/lib/scaffold-status";
@@ -89,6 +90,17 @@ describe("getInspectionBlockReason", () => {
   it("permite inspeção nas demais situações", () => {
     for (const status of ["pendente_liberacao", "liberado", "reprovado", "interditado", "vencido"]) {
       expect(getInspectionBlockReason(status)).toBeNull();
+    }
+  });
+});
+
+describe("getDismantleBlockReason", () => {
+  it("segue a ficha do site", () => {
+    expect(getDismantleBlockReason("interditado")).not.toBeNull();
+    expect(getDismantleBlockReason("reprovado")).not.toBeNull();
+    expect(getDismantleBlockReason("desmontado")).not.toBeNull();
+    for (const status of ["em_montagem", "pendente_liberacao", "liberado", "vencido"]) {
+      expect(getDismantleBlockReason(status)).toBeNull();
     }
   });
 });
