@@ -822,6 +822,9 @@ export async function completeAssembly(id: string) {
   const scaffoldId = requiredId(id, "Andaime");
   const oldScaffold = await prisma.scaffold.findUnique({ where: { id: scaffoldId } });
   assertRecordInDataScope(scope, oldScaffold);
+  if (oldScaffold?.status !== "em_montagem") {
+    throw new Error("Só é possível concluir a montagem de andaime em montagem.");
+  }
   const scaffold = await prisma.scaffold.update({
     where: { id: scaffoldId },
     data: {

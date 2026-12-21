@@ -65,3 +65,20 @@ export function getEffectiveInspectionStatus(
   const expiresAt = date.getTime() + validityDays * 86_400_000;
   return expiresAt < now.getTime() ? "vencido" : result;
 }
+
+/**
+ * Motivo pelo qual o andaime não pode receber inspeção, ou null se pode.
+ *
+ * Andaime em montagem precisa de "Concluir montagem" (feito pela execução)
+ * antes da inspeção; andaime desmontado não volta a ser inspecionado.
+ * A regra vale no servidor, para o site e para o app.
+ */
+export function getInspectionBlockReason(status: string | null | undefined) {
+  if (status === "em_montagem") {
+    return "Andaime em montagem. A execução precisa concluir a montagem antes da inspeção.";
+  }
+  if (status === "desmontado") {
+    return "Andaime desmontado não pode ser inspecionado.";
+  }
+  return null;
+}

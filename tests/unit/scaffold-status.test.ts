@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   getEffectiveInspectionStatus,
   getEffectiveScaffoldStatus,
+  getInspectionBlockReason,
   withEffectiveScaffoldStatus,
 } from "@/lib/scaffold-status";
 
@@ -76,5 +77,18 @@ describe("getEffectiveInspectionStatus", () => {
     expect(
       getEffectiveInspectionStatus("aprovado", "2026-01-01T00:00:00.000Z", 0, now),
     ).toBe("aprovado");
+  });
+});
+
+describe("getInspectionBlockReason", () => {
+  it("bloqueia inspeção de andaime em montagem ou desmontado", () => {
+    expect(getInspectionBlockReason("em_montagem")).toMatch(/concluir a montagem/);
+    expect(getInspectionBlockReason("desmontado")).toMatch(/desmontado/);
+  });
+
+  it("permite inspeção nas demais situações", () => {
+    for (const status of ["pendente_liberacao", "liberado", "reprovado", "interditado", "vencido"]) {
+      expect(getInspectionBlockReason(status)).toBeNull();
+    }
   });
 });

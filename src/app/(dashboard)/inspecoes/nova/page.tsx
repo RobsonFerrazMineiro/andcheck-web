@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getScaffolds } from "@/lib/actions/scaffold-actions";
+import { getInspectionBlockReason } from "@/lib/scaffold-status";
 import { getActiveNonConformitiesForInspection } from "@/lib/actions/inspection-actions";
 import { getMyProfile } from "@/lib/actions/profile-actions";
 import {
@@ -155,7 +156,9 @@ export default async function NovaInspecaoPage({ searchParams }: Props) {
   }
 
   const scaffolds = scaffoldRecords
-    .filter((s) => !activeScaffoldIds.has(s.id))
+    .filter(
+      (s) => !activeScaffoldIds.has(s.id) && !getInspectionBlockReason(s.status),
+    )
     .map((s) => ({
       id: s.id,
       code: s.code,

@@ -37,6 +37,7 @@ export async function getMobileProfile(userId: string) {
     permissions: {
       inspect: can("inspections.create") || can("inspections.finalize"),
       createScaffold: can("scaffolds.create"),
+      completeAssembly: can("scaffolds.complete_assembly"),
     },
   };
 }

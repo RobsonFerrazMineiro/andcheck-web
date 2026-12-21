@@ -42,6 +42,7 @@ import {
 } from "@prisma/client";
 import { resolveInspectionSignaturePolicyForScaffold } from "./signature-policy-actions";
 import { createNotification } from "@/lib/notifications/service";
+import { getInspectionBlockReason } from "@/lib/scaffold-status";
 import {
   normalizeSignatureRequirement,
   OPERATIONAL_SIGNER_COMPANY_SWITCH_ROLES,
@@ -609,6 +610,11 @@ export async function createInspection(data: {
     scaffoldId: input.scaffold_id,
     previousStatus: oldScaffold?.status,
   });
+
+  const statusBlockReason = getInspectionBlockReason(oldScaffold?.status);
+  if (statusBlockReason) {
+    throw new Error(statusBlockReason);
+  }
 
   const activeNonConformity = await findActiveNonConformity(input.scaffold_id);
   if (activeNonConformity) {
